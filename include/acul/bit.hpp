@@ -1,8 +1,8 @@
 #pragma once
 
 #include <acul/compile_attributes.h>
-#include <bit>
-#include <cstring>
+#include "cstring.hpp"
+#include "limits.hpp"
 #include "pair.hpp"
 #include "scalars.hpp"
 
@@ -77,9 +77,20 @@
 
 namespace acul
 {
-    using std::has_single_bit;
-    using std::countr_zero;
-    using std::bit_cast;
+    template <typename Dest, typename Src> [[nodiscard]] constexpr Dest bit_cast(const Src &src) noexcept
+    {
+        return __builtin_bit_cast(Dest, src);
+    }
+
+    template <typename T> [[nodiscard]] constexpr int countr_zero(T t) noexcept
+    {
+        return __builtin_ctzg(t, numeric_limits<T>::digits);
+    }
+
+    template <typename T> [[nodiscard]] constexpr bool has_single_bit(T t) noexcept
+    {
+        return __builtin_popcountg(t) == 1;
+    }
 
     static ACUL_FORCEINLINE unsigned ctz32(u32 x)
     {

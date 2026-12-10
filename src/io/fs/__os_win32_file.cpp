@@ -4,7 +4,6 @@
 #include <acul/log.hpp>
 #include <acul/string/utils.hpp>
 #include <acul/utility.hpp>
-#include <cassert>
 #include "directory_cursor.hpp"
 
 namespace acul::fs::detail
@@ -188,29 +187,30 @@ namespace acul::fs
 
     op_result write_by_block(const string &filename, const char *buffer, size_t block_size)
     {
+        if (block_size == 0) return make_op_error(ACUL_OP_INVALID_SIZE);
+        if (block_size > MAXDWORD) block_size = MAXDWORD;
         const u16string wide = utf8_to_utf16(filename);
         HANDLE file_handle = CreateFileW(reinterpret_cast<LPCWSTR>(wide.c_str()), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
                                          FILE_ATTRIBUTE_NORMAL, NULL);
         if (file_handle == INVALID_HANDLE_VALUE) return make_op_error(ACUL_OP_WRITE_ERROR, GetLastError());
 
-        size_t buffer_size = null_terminated_length(buffer);
-        size_t num_blocks = (buffer_size + block_size - 1) / block_size;
-
-        for (size_t block_index = 0; block_index < num_blocks; ++block_index)
+        size_t remaining = null_terminated_length(buffer);
+        while (remaining > 0)
         {
-            size_t offset = block_index * block_size;
-            size_t size = acul::min(buffer_size - offset, block_size);
-
+            const auto size = static_cast<DWORD>(acul::min(remaining, block_size));
             DWORD bytes_written;
-            if (!WriteFile(file_handle, buffer + offset, size, &bytes_written, NULL) || bytes_written < size)
+            const BOOL written = WriteFile(file_handle, buffer, size, &bytes_written, NULL);
+            if (!written || bytes_written == 0)
             {
-                DWORD err = GetLastError();
+                const DWORD error = written ? ERROR_WRITE_FAULT : GetLastError();
                 CloseHandle(file_handle);
-                return make_op_error(ACUL_OP_WRITE_ERROR, err);
+                return make_op_error(ACUL_OP_WRITE_ERROR, error);
             }
+            buffer += bytes_written;
+            remaining -= bytes_written;
         }
 
-        CloseHandle(file_handle);
+        if (!CloseHandle(file_handle)) return make_op_error(ACUL_OP_WRITE_ERROR, GetLastError());
         return make_op_success();
     }
 

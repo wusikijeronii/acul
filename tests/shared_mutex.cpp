@@ -1,11 +1,10 @@
-#include <acul/io/iostream.hpp>
+#include <acul/assert.hpp>
 #include <acul/condition_variable.hpp>
+#include <acul/io/iostream.hpp>
 #include <acul/mutex.hpp>
 #include <acul/shared_mutex.hpp>
 #include <acul/thread.hpp>
 #include <acul/time.hpp>
-#include <cassert>
-#include <iostream>
 
 void test_shared_locking()
 {
@@ -25,7 +24,7 @@ void test_shared_locking()
     t1.join();
     t2.join();
 
-    assert(shared_counter == 2);
+    ACUL_ASSERT(shared_counter == 2);
     acul::cout << "Shared lock test passed.\n";
 }
 
@@ -63,7 +62,7 @@ void test_exclusive_blocks_shared()
     acul::thread t2(shared);
 
     acul::this_thread::sleep_for(acul::chrono::milliseconds(1));
-    assert(!shared_entered);
+    ACUL_ASSERT(!shared_entered);
 
     t1.join();
     t2.join();
@@ -117,8 +116,8 @@ void test_manual_lock()
     t2.join();
     t3.join();
 
-    assert(shared_entered1);
-    assert(shared_entered2);
+    ACUL_ASSERT(shared_entered1);
+    ACUL_ASSERT(shared_entered2);
 
     acul::cout << "Manual exclusive and shared lock/unlock test passed.\n";
 }

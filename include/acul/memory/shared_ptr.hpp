@@ -415,4 +415,14 @@ namespace acul
         template <class P, class Sp>
         friend void detail::accept_owner(P *, const Sp &);
     };
+
+    // Reports reachable memory per owner. Shared allocations may be counted by multiple owners.
+    template <typename T, typename Alloc, typename Block>
+    size_t memory_usage_of(memory_usage_tag, const detail::shared_ptr_base<T, Alloc, Block> &ptr)
+    {
+        if (!ptr) return sizeof(ptr);
+        if constexpr (is_void_v<T> || is_array_v<T>) return sizeof(ptr) + sizeof(Block);
+        else return sizeof(ptr) + sizeof(Block) + get_memory_usage(*ptr);
+    }
+
 } // namespace acul

@@ -1,12 +1,13 @@
 #pragma once
 
-#include <cstring>
+#include <string.h>
 
 namespace acul
 {
-    using std::memcpy;
-    using std::memchr;
-    using std::memcmp;
-    using std::memset;
-    using std::strcmp;
+    using ::memchr;
+    using ::memcmp;
+    using ::memcpy;
+    using ::memset;
+    using ::strcmp;
+    using ::strrchr;
 } // namespace acul

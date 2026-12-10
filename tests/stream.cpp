@@ -1,15 +1,14 @@
-#include <acul/utility.hpp>
+#include <acul/assert.hpp>
 #include <acul/bin_stream.hpp>
 #include <acul/list.hpp>
+#include <acul/math/common.hpp>
 #include <acul/string/string.hpp>
-#include <cassert>
-#include <cmath>
-#include <cstring> // memcpy
+#include <acul/utility.hpp>
 
 void test_bin_stream_basic_types()
 {
     acul::bin_stream s;
-    assert(!s.data());
+    ACUL_ASSERT(!s.data());
     int a = 42;
     float b = 3.14f;
     s.write(a).write(b);
@@ -18,8 +17,8 @@ void test_bin_stream_basic_types()
     float b2 = 0;
     s.read(a2).read(b2);
 
-    assert(a2 == 42);
-    assert(fabs(b2 - 3.14f) < 0.0001f);
+    ACUL_ASSERT(a2 == 42);
+    ACUL_ASSERT(acul::math::abs(b2 - 3.14f) < 0.0001f);
 }
 
 void test_bin_stream_string()
@@ -30,7 +29,7 @@ void test_bin_stream_string()
 
     acul::string out;
     s.read(out);
-    assert(out == "hello");
+    ACUL_ASSERT(out == "hello");
 }
 
 void test_bin_stream_list()
@@ -41,9 +40,9 @@ void test_bin_stream_list()
 
     acul::list<int> l2;
     s.read(l2);
-    assert(l2.size() == 4);
+    ACUL_ASSERT(l2.size() == 4);
     int expected = 1;
-    for (int v : l2) assert(v == expected++);
+    for (int v : l2) ACUL_ASSERT(v == expected++);
 }
 
 void test_bin_stream_vector()
@@ -55,8 +54,8 @@ void test_bin_stream_vector()
 
         acul::vector<u8> output;
         stream.read(output);
-        assert(output.size() == values.size());
-        for (size_t i = 0u; i < values.size(); ++i) assert(output[i] == values[i]);
+        ACUL_ASSERT(output.size() == values.size());
+        for (size_t i = 0u; i < values.size(); ++i) ACUL_ASSERT(output[i] == values[i]);
     }
     {
         const acul::vector<u32> values = {10u, 20u, 30u};
@@ -65,8 +64,8 @@ void test_bin_stream_vector()
 
         acul::vector<u32> output;
         stream.read(output);
-        assert(output.size() == values.size());
-        assert(output[0] == 10u && output[1] == 20u && output[2] == 30u);
+        ACUL_ASSERT(output.size() == values.size());
+        ACUL_ASSERT(output[0] == 10u && output[1] == 20u && output[2] == 30u);
     }
     {
         acul::bin_stream stream;
@@ -82,7 +81,7 @@ void test_bin_stream_vector()
         {
             caught = true;
         }
-        assert(caught);
+        ACUL_ASSERT(caught);
     }
 }
 
@@ -94,7 +93,7 @@ void test_bin_stream_raw_data()
 
     char out[sizeof(raw)] = {};
     s.read(out, sizeof(out));
-    assert(memcmp(raw, out, sizeof(raw)) == 0);
+    ACUL_ASSERT(memcmp(raw, out, sizeof(raw)) == 0);
 }
 
 void test_bin_stream_positioning()
@@ -107,10 +106,10 @@ void test_bin_stream_positioning()
     b.insert(b.end(), s.data(), s.data() + s.size());
     acul::bin_stream r{acul::move(b)};
     r.read(val);
-    assert(val == 1);
+    ACUL_ASSERT(val == 1);
 
     r.read(val);
-    assert(val == 2);
+    ACUL_ASSERT(val == 2);
 }
 
 void test_bin_stream_temporary_size()
@@ -122,7 +121,7 @@ void test_bin_stream_temporary_size()
     stream.size(sizeof(int));
     int value = 0;
     stream.read(value);
-    assert(value == 1);
+    ACUL_ASSERT(value == 1);
 
     bool caught = false;
     try
@@ -133,11 +132,11 @@ void test_bin_stream_temporary_size()
     {
         caught = true;
     }
-    assert(caught);
+    ACUL_ASSERT(caught);
 
     stream.size(full_size);
     stream.read(value);
-    assert(value == 2);
+    ACUL_ASSERT(value == 2);
 }
 
 void test_bin_stream_exceptions()
@@ -153,7 +152,7 @@ void test_bin_stream_exceptions()
     {
         caught = true;
     }
-    assert(caught);
+    ACUL_ASSERT(caught);
 
     caught = false;
     try
@@ -165,7 +164,7 @@ void test_bin_stream_exceptions()
     {
         caught = true;
     }
-    assert(caught);
+    ACUL_ASSERT(caught);
 }
 
 void test_stream()

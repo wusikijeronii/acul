@@ -897,7 +897,8 @@ namespace acul::detail
 
         ACUL_FORCEINLINE u8 h2_from(u64 h) const noexcept
         {
-            u8 t = u8(h >> 56);
+            // Occupied tags must compare below the empty marker in scalar scans.
+            u8 t = u8(h >> 57);
             return (t == AHM_HL_CTRL_EMPTY) ? (AHM_HL_CTRL_EMPTY - 1) : t;
         }
 
@@ -1073,4 +1074,17 @@ namespace acul::detail
             }
         }
     };
+
+    template <typename Alloc, typename Traits>
+    size_t memory_usage_of(memory_usage_tag, const raw_hl_hashtable<Alloc, Traits> &table)
+    {
+        using Value = typename Traits::value_type;
+        const size_t buckets = table.bucket_count();
+        if (!buckets) return sizeof(table);
+        // Rehash reserves alignment slack. Copies can occupy up to 127 bytes less.
+        size_t bytes = sizeof(table) + buckets * (sizeof(Value) + sizeof(u8)) + AHM_HL_CTRL_PAD + 127;
+        if constexpr (has_memory_usage<Value>)
+            for (const auto &value : table) bytes += get_memory_usage(value) - sizeof(Value);
+        return bytes;
+    }
 } // namespace acul::detail

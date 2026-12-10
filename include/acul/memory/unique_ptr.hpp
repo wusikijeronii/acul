@@ -106,4 +106,12 @@ namespace acul
         unique_ptr<T, D> result(alloc<T>(acul::forward<Args>(args)...));
         return result;
     }
+
+    template <typename T, typename D>
+    size_t memory_usage_of(memory_usage_tag, const unique_ptr<T, D> &ptr)
+    {
+        if constexpr (is_void_v<T> || is_array_v<T>) return sizeof(ptr);
+        else return sizeof(ptr) + (ptr ? get_memory_usage(*ptr) : 0);
+    }
+
 } // namespace acul

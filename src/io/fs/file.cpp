@@ -3,8 +3,10 @@
 #include <acul/log.hpp>
 #include <acul/memory/unique_ptr.hpp>
 #include <acul/utility.hpp>
-#include <zstd.h>
-#include <zstd_errors.h>
+#ifdef ACUL_ZSTD_ENABLE
+    #include <zstd.h>
+    #include <zstd_errors.h>
+#endif
 #include "directory_cursor.hpp"
 
 #define FILE_READ_STREAM_CHUNK_SIZE 4096
@@ -172,8 +174,17 @@ namespace acul::fs
     {
         if (name.empty()) return make_op_error(ACUL_OP_INVALID_SIZE);
         if (is_directory(name.c_str())) return make_op_success();
+#ifdef _WIN32
         const path parent = path(name).parent_path();
-        if (!parent.empty() && parent.str() != name) ACUL_TRY(create_directories(parent.str()));
+        const string parent_name = parent.str();
+        if (!parent_name.empty() && parent_name != name) ACUL_TRY(create_directories(parent_name));
+#else
+        size_t end = name.size();
+        while (end > 0 && name[end - 1] == '/') --end;
+        const size_t separator = find_last_of(name.c_str(), end, '/');
+        if (separator != string::npos && separator > 0)
+            ACUL_TRY(create_directories(name.substr(0, separator)));
+#endif
         return create_directory(name.c_str());
     }
 
@@ -195,7 +206,7 @@ namespace acul::fs
         return make_op_success();
     }
 
-    op_result decompress(const char *data, size_t size, vector<char> &decompressed)
+    op_result decompressed_size(const char *data, size_t size, size_t &result)
     {
         size_t decompressed_size = ZSTD_getFrameContentSize(data, size);
         if (decompressed_size == 0) return make_op_error(ACUL_OP_INVALID_SIZE, ACUL_OP_CODE_SIZE_ZERO);
@@ -204,6 +215,14 @@ namespace acul::fs
         if (decompressed_size == ZSTD_CONTENTSIZE_UNKNOWN)
             return make_op_error(ACUL_OP_INVALID_SIZE, ACUL_OP_CODE_SIZE_UNKNOWN);
 
+        result = decompressed_size;
+        return make_op_success();
+    }
+
+    op_result decompress(const char *data, size_t size, vector<char> &decompressed)
+    {
+        size_t decompressed_size;
+        ACUL_TRY(fs::decompressed_size(data, size, decompressed_size));
         decompressed.resize(decompressed_size);
 
         size_t const actual_decompressed_size = ZSTD_decompress(decompressed.data(), decompressed_size, data, size);

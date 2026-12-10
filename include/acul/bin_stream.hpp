@@ -11,8 +11,7 @@ namespace acul
 {
     namespace detail
     {
-        template <typename T>
-        inline T bswap_scalar(T value)
+        template <typename T> inline T bswap_scalar(T value)
         {
             if constexpr (acul::is_enum<T>::value)
             {
@@ -53,8 +52,7 @@ namespace acul
             else return value;
         }
 
-        template <typename T>
-        inline T swap_endian_scalar(T value)
+        template <typename T> inline T swap_endian_scalar(T value)
         {
 #ifdef ACUL_WORDS_BIGENDIAN
             if constexpr (acul::is_integral<T>::value || acul::is_floating_point<T>::value || acul::is_enum<T>::value)
@@ -108,8 +106,7 @@ namespace acul
          * @param val Value to write.
          * @return Reference to the stream to support chained calls.
          */
-        template <typename T>
-        bin_stream &write(const T &val)
+        template <typename T> bin_stream &write(const T &val)
         {
             static_assert(acul::is_standard_layout<T>::value);
             T tmp = detail::swap_endian_scalar(val);
@@ -118,23 +115,50 @@ namespace acul
             return *this;
         }
 
-        template <typename T>
-        bin_stream &write(T *val)
+        // Offsets are measured in bytes; overwrites preserve the size and read cursor.
+        template <typename T> bin_stream &write_at(size_type offset, const T &val)
         {
-            assert(val && "val cannot be null pointer");
+            static_assert(acul::is_standard_layout<T>::value);
+            if (offset > size() || sizeof(T) > size() - offset) throw out_of_range(size(), offset);
+            if constexpr (acul::is_integral<T>::value || acul::is_floating_point<T>::value || acul::is_enum<T>::value)
+            {
+                using unaligned_scalar [[gnu::aligned(1), gnu::may_alias]] = T;
+                *reinterpret_cast<unaligned_scalar *>(data() + offset) = detail::swap_endian_scalar(val);
+            }
+            else memcpy(data() + offset, &val, sizeof(T));
+            return *this;
+        }
+
+        template <typename T> bin_stream &write_at(size_type offset, const T *values, size_type count)
+        {
+            if (offset > size() || count > (size() - offset) / sizeof(T)) throw out_of_range(size(), offset);
+            if (count == 0) return *this;
+            if (!values) throw runtime_error("Null pointer passed to write_at");
+#ifdef ACUL_WORDS_BIGENDIAN
+            if constexpr (acul::is_integral<T>::value || acul::is_floating_point<T>::value || acul::is_enum<T>::value)
+            {
+                for (size_type i = 0; i < count; ++i) write_at(offset + i * sizeof(T), values[i]);
+                return *this;
+            }
+#endif
+            memcpy(data() + offset, values, count * sizeof(T));
+            return *this;
+        }
+
+        template <typename T> bin_stream &write(T *val)
+        {
+            ACUL_ASSERT(val && "val cannot be null pointer");
             return write(*val);
         }
 
-        template <typename T>
-        bin_stream &write(const list<T> &list)
+        template <typename T> bin_stream &write(const list<T> &list)
         {
             write(static_cast<ss_type>(list.size()));
             for (const auto &item : list) write(item);
             return *this;
         }
 
-        template <typename T>
-        bin_stream &write(const vector<T> &vec)
+        template <typename T> bin_stream &write(const vector<T> &vec)
         {
             write(static_cast<ss_type>(vec.size()));
             for (const auto &item : vec) write(item);
@@ -177,8 +201,7 @@ namespace acul
          * @return Reference to the stream to support chained calls.
          * @throws runtime_error If there's not enough data in the stream.
          */
-        template <typename T>
-        bin_stream &read(T &val)
+        template <typename T> bin_stream &read(T &val)
         {
             if (_pos <= _data.size() && sizeof(T) <= _data.size() - _pos)
             {
@@ -190,15 +213,13 @@ namespace acul
             return *this;
         }
 
-        template <typename T>
-        bin_stream &read(T *&val)
+        template <typename T> bin_stream &read(T *&val)
         {
-            assert(val && "val cannot be null pointer");
+            ACUL_ASSERT(val && "val cannot be null pointer");
             return read(*val);
         }
 
-        template <typename T>
-        bin_stream &read(list<T> &list)
+        template <typename T> bin_stream &read(list<T> &list)
         {
             ss_type count;
             read(count);
@@ -211,8 +232,7 @@ namespace acul
             return *this;
         }
 
-        template <typename T>
-        bin_stream &read(vector<T> &vec)
+        template <typename T> bin_stream &read(vector<T> &vec)
         {
             ss_type count = 0u;
             read(count);
@@ -256,8 +276,7 @@ namespace acul
          * @param size Size of the data in bytes.
          * @return Reference to the stream to support chained calls.
          */
-        template <typename T>
-        bin_stream &write(T *data, size_type size)
+        template <typename T> bin_stream &write(T *data, size_type size)
         {
             if (size != 0u && data == nullptr) throw runtime_error("Null pointer passed to write");
             if (size != 0u && sizeof(T) > static_cast<size_type>(-1) / size)
@@ -283,8 +302,7 @@ namespace acul
          * @param size Size of the data in bytes.
          * @return Reference to the stream to support chained calls.
          */
-        template <typename T>
-        bin_stream &read(T *data, size_type size)
+        template <typename T> bin_stream &read(T *data, size_type size)
         {
             if (size != 0u && data == nullptr) throw runtime_error("Null pointer passed to read");
             if (size != 0u && sizeof(T) > static_cast<size_type>(-1) / size)
@@ -299,7 +317,8 @@ namespace acul
                 _pos += byte_size;
 
 #ifdef ACUL_WORDS_BIGENDIAN
-                if constexpr (acul::is_integral<T>::value || acul::is_floating_point<T>::value || acul::is_enum<T>::value)
+                if constexpr (acul::is_integral<T>::value || acul::is_floating_point<T>::value ||
+                              acul::is_enum<T>::value)
                     for (size_type i = 0; i < size; ++i) data[i] = detail::swap_endian_scalar(data[i]);
 #endif
             }

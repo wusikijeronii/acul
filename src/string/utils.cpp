@@ -1,7 +1,6 @@
-#include <acul/math.hpp>
+#include <acul/assert.hpp>
 #include <acul/string/utils.hpp>
 #include <acul/type_traits.hpp>
-#include <cassert>
 #include "decimal.hpp"
 
 #ifdef _WIN32
@@ -163,11 +162,10 @@ namespace acul
         return result;
     }
 
-    template <typename T>
-    int float_to_string(T value, char *buffer, size_t buffer_size, int precision)
+    template <typename T> int float_to_string(T value, char *buffer, size_t buffer_size, int precision)
     {
-        assert(buffer != nullptr && "buffer must not be null");
-        assert(precision >= 0 && precision <= 9 && "precision must be between 0 and 9");
+        ACUL_ASSERT(buffer != nullptr && "buffer must not be null");
+        ACUL_ASSERT(precision >= 0 && precision <= 9 && "precision must be between 0 and 9");
         if (!buffer || buffer_size < 2) return 0;
         if (precision == 0) return decimal::round_trip(value, buffer, buffer_size);
         if (!acul::math::isfinite(value)) return 0;
@@ -219,8 +217,7 @@ namespace acul
         return static_cast<int>(ptr - buffer);
     }
 
-    template <typename T>
-    int decimal_to_string(T value, char *buffer)
+    template <typename T> int decimal_to_string(T value, char *buffer)
     {
         static_assert(acul::is_integral_v<T>);
 

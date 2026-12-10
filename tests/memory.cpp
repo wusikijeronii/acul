@@ -1,9 +1,9 @@
+#include <acul/assert.hpp>
+#include <acul/barrier.hpp>
 #include <acul/memory/shared_ptr.hpp>
 #include <acul/memory/unique_ptr.hpp>
 #include <acul/thread.hpp>
 #include <acul/utility.hpp>
-#include <acul/barrier.hpp>
-#include <cassert>
 
 struct Dummy
 {
@@ -31,19 +31,19 @@ struct AliasedDummy final : PolymorphicStorage, PolymorphicView
 void test_shared_ptr()
 {
     auto p1 = acul::make_shared<Dummy>();
-    assert(p1);
-    assert(p1->value == 42);
+    ACUL_ASSERT(p1);
+    ACUL_ASSERT(p1->value == 42);
 
     auto p2 = p1;
-    assert(p1.use_count() == 2);
-    assert(p2.use_count() == 2);
+    ACUL_ASSERT(p1.use_count() == 2);
+    ACUL_ASSERT(p2.use_count() == 2);
 
     auto p3 = acul::move(p2);
-    assert(p1.use_count() == 2);
-    assert(p2 == nullptr);
+    ACUL_ASSERT(p1.use_count() == 2);
+    ACUL_ASSERT(p2 == nullptr);
 
     p1.reset();
-    assert(p3.use_count() == 1);
+    ACUL_ASSERT(p3.use_count() == 1);
 
     p3.reset();
 
@@ -54,9 +54,9 @@ void test_shared_ptr()
     acul::shared_ptr<PolymorphicView> view = concrete;
     storage.reset();
     concrete.reset();
-    assert(!destroyed);
+    ACUL_ASSERT(!destroyed);
     view.reset();
-    assert(destroyed);
+    ACUL_ASSERT(destroyed);
 
     destroyed = false;
     auto owned = acul::make_shared<AliasedDummy>(destroyed);
@@ -64,31 +64,31 @@ void test_shared_ptr()
     auto *expected_view = static_cast<PolymorphicView *>(owned.get());
     acul::shared_ptr<PolymorphicStorage> owned_storage = owned;
     acul::shared_ptr<PolymorphicView> owned_view = owned;
-    assert(owned_storage.get() == expected_storage);
-    assert(owned_view.get() == expected_view);
-    assert(static_cast<void *>(owned_storage.get()) != static_cast<void *>(owned_view.get()));
+    ACUL_ASSERT(owned_storage.get() == expected_storage);
+    ACUL_ASSERT(owned_view.get() == expected_view);
+    ACUL_ASSERT(static_cast<void *>(owned_storage.get()) != static_cast<void *>(owned_view.get()));
     owned.reset();
     owned_storage.reset();
-    assert(!destroyed);
+    ACUL_ASSERT(!destroyed);
     owned_view.reset();
-    assert(destroyed);
+    ACUL_ASSERT(destroyed);
 
     destroyed = false;
     raw = acul::alloc<AliasedDummy>(destroyed);
     acul::shared_ptr<PolymorphicView> external_view(static_cast<PolymorphicView *>(raw));
     external_view.reset();
-    assert(destroyed);
+    ACUL_ASSERT(destroyed);
 
     destroyed = false;
     acul::shared_ptr<PolymorphicView> assigned_view;
     {
         auto concrete_owner = acul::make_shared<AliasedDummy>(destroyed);
         assigned_view = concrete_owner;
-        assert(concrete_owner.use_count() == 2u);
+        ACUL_ASSERT(concrete_owner.use_count() == 2u);
     }
-    assert(!destroyed);
+    ACUL_ASSERT(!destroyed);
     assigned_view.reset();
-    assert(destroyed);
+    ACUL_ASSERT(destroyed);
 }
 
 void test_weak_ptr()
@@ -98,16 +98,16 @@ void test_weak_ptr()
         acul::shared_ptr<Dummy> sp = acul::make_shared<Dummy>();
         wp = sp;
 
-        assert(!wp.expired());
+        ACUL_ASSERT(!wp.expired());
 
         auto locked = wp.lock();
-        assert(locked);
-        assert(locked->value == 42);
+        ACUL_ASSERT(locked);
+        ACUL_ASSERT(locked->value == 42);
 
         sp.reset();
     }
-    assert(wp.expired());
-    assert(!wp.lock());
+    ACUL_ASSERT(wp.expired());
+    ACUL_ASSERT(!wp.lock());
 }
 
 struct ComplexDummy
@@ -121,32 +121,32 @@ struct ComplexDummy
 void test_unique_ptr()
 {
     acul::unique_ptr<Dummy> uptr(acul::alloc<Dummy>());
-    assert(uptr);
-    assert(uptr->value == 42);
+    ACUL_ASSERT(uptr);
+    ACUL_ASSERT(uptr->value == 42);
 
     auto raw = uptr.get();
-    assert(raw != nullptr);
+    ACUL_ASSERT(raw != nullptr);
 
     acul::unique_ptr<Dummy> moved = acul::move(uptr);
-    assert(!uptr);
-    assert(moved);
-    assert(moved.get() == raw);
+    ACUL_ASSERT(!uptr);
+    ACUL_ASSERT(moved);
+    ACUL_ASSERT(moved.get() == raw);
 
     moved.reset();
-    assert(!moved);
+    ACUL_ASSERT(!moved);
 
     // Non-Trivial
     auto uptr2 = acul::make_unique<ComplexDummy>(5, 3.14f);
-    assert(uptr2);
-    assert(uptr2->a == 5);
-    assert(uptr2->b == 3.14f);
+    ACUL_ASSERT(uptr2);
+    ACUL_ASSERT(uptr2->a == 5);
+    ACUL_ASSERT(uptr2->b == 3.14f);
 }
 
 void test_alloc_release()
 {
     Dummy *obj = acul::alloc<Dummy>();
-    assert(obj);
-    assert(obj->value == 42);
+    ACUL_ASSERT(obj);
+    ACUL_ASSERT(obj->value == 42);
 
     acul::release(obj);
 }
@@ -154,9 +154,9 @@ void test_alloc_release()
 void test_alloc_array_release()
 {
     Dummy *arr = acul::alloc_n<Dummy>(10);
-    assert(arr);
+    ACUL_ASSERT(arr);
 
-    for (int i = 0; i < 10; ++i) assert(arr[i].value == 42);
+    for (int i = 0; i < 10; ++i) ACUL_ASSERT(arr[i].value == 42);
 
     acul::release(arr);
 }
@@ -180,10 +180,10 @@ static void test_atomic_ownership()
         for (int i = 0; i < 1000; ++i)
         {
             auto retained = observer.lock();
-            assert(retained && *retained == 17);
+            ACUL_ASSERT(retained && *retained == 17);
         }
         handle.reset();
-        if (auto retained = observer.lock()) assert(*retained == 17);
+        if (auto retained = observer.lock()) ACUL_ASSERT(*retained == 17);
     };
     acul::thread first(release, alias), second(release, alias);
     owner.reset();
@@ -191,7 +191,7 @@ static void test_atomic_ownership()
     start.arrive_and_wait();
     first.join();
     second.join();
-    assert(!observer.lock() && destructions == 1);
+    ACUL_ASSERT(!observer.lock() && destructions == 1);
 }
 
 void test_memory()
@@ -201,18 +201,18 @@ void test_memory()
     auto owner = acul::make_shared<AliasedDummy>(destroyed);
     acul::shared_ptr<bool> alias(owner, &owner->destroyed);
     owner.reset();
-    assert(!destroyed);
+    ACUL_ASSERT(!destroyed);
     alias.reset();
-    assert(destroyed);
+    ACUL_ASSERT(destroyed);
 
     using allocator = acul::mem_allocator<int>;
-    assert(!allocator::allocate(allocator::max_size() + 1));
+    ACUL_ASSERT(!allocator::allocate(allocator::max_size() + 1));
     auto *p = allocator::allocate(1);
-    assert(p);
+    ACUL_ASSERT(p);
     *p = 17;
-    assert(!allocator::reallocate(p, allocator::max_size() + 1));
+    ACUL_ASSERT(!allocator::reallocate(p, allocator::max_size() + 1));
     p = allocator::reallocate(p, 3);
-    assert(p && *p == 17);
+    ACUL_ASSERT(p && *p == 17);
     allocator::deallocate(p);
     test_shared_ptr();
     test_weak_ptr();

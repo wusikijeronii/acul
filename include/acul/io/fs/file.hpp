@@ -1,8 +1,8 @@
 #pragma once
 
-#include <cassert>
 #include <oneapi/tbb/blocked_range.h>
 #include <oneapi/tbb/parallel_for.h>
+#include "../../assert.hpp"
 #include "../../enum.hpp"
 #include "../../op_result.hpp"
 #include "../../string/utils.hpp"
@@ -155,7 +155,7 @@ namespace acul::fs
      */
     inline int fseek(FILE *fd, u64 offset, int origin)
     {
-        assert(fd && "Invalid file descriptor");
+        ACUL_ASSERT(fd && "Invalid file descriptor");
 #ifdef _WIN32
         return _fseeki64(fd, static_cast<long long>(offset), origin);
 #else
@@ -172,7 +172,7 @@ namespace acul::fs
 
     inline i64 ftell(FILE *fd)
     {
-        assert(fd && "Invalid file descriptor");
+        ACUL_ASSERT(fd && "Invalid file descriptor");
 #ifdef _WIN32
         return static_cast<i64>(_ftelli64(fd));
 #else
@@ -330,6 +330,7 @@ namespace acul::fs
 
     inline detail::file_cursor file_iterator::begin() noexcept { return detail::file_cursor(*this); }
 
+#ifdef ACUL_ZSTD_ENABLE
     /**
      * @brief Compresses the given data using zstd.
      *
@@ -360,6 +361,8 @@ namespace acul::fs
      * vector.
      * @return Returns the op result
      */
+    ACUL_EXPORT op_result decompressed_size(const char *data, size_t size, size_t &result);
     ACUL_EXPORT op_result decompress(const char *data, size_t size, vector<char> &decompressed);
+#endif
 
 } // namespace acul::fs

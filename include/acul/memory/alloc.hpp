@@ -1,24 +1,47 @@
-#ifndef APP_ACUL_MEM_ALLOCATOR_H
-#define APP_ACUL_MEM_ALLOCATOR_H
+#pragma once
 
+#include <oneapi/tbb/scalable_allocator.h>
 #include "../algorithm.hpp"
 #include "../limits.hpp"
-
-#include <cstdlib>
-#include <oneapi/tbb/scalable_allocator.h>
 #include "../type_traits.hpp"
 #include "../utility.hpp"
 
 namespace acul
 {
+    // The tag lets ADL find container overloads even for aliases of std types.
+    struct memory_usage_tag
+    {
+    };
+
+    template <typename T>
+    concept has_memory_usage = requires(const T &value) { memory_usage_of(memory_usage_tag{}, value); };
+
+    template <typename T> constexpr size_t get_memory_usage(const T &value)
+    {
+        if constexpr (has_memory_usage<T>) return memory_usage_of(memory_usage_tag{}, value);
+        else return sizeof(T);
+    }
+
+    template <typename T, typename U, typename... Args>
+    constexpr size_t get_memory_usage(const T &first, const U &second, const Args &...rest)
+    {
+        return ((get_memory_usage(first) + get_memory_usage(second)) + ... + get_memory_usage(rest));
+    }
+
+    // A non-null object pointer accounts for one pointee. Array lengths and shared identity are external.
+    template <typename T> constexpr size_t memory_usage_of(memory_usage_tag, T *value)
+    {
+        if constexpr (is_function_v<T> || !requires { sizeof(T); }) return sizeof(value);
+        else return sizeof(value) + (value ? get_memory_usage(*value) : 0);
+    }
+
 #if defined(__has_feature)
     #if __has_feature(address_sanitizer)
         #define ACUL_ASAN_ALLOCATOR 1
     #endif
 #endif
 
-    template <typename T>
-    class mem_allocator
+    template <typename T> class mem_allocator
     {
     public:
         using value_type = T;
@@ -59,46 +82,37 @@ namespace acul
 
         static inline size_type max_size() noexcept { return numeric_limits<size_type>::max() / sizeof(T); }
 
-        template <typename U, typename... Args>
-        static inline void construct(U *p, Args &&...args)
+        template <typename U, typename... Args> static inline void construct(U *p, Args &&...args)
         {
             if constexpr (__is_aggregate(U)) ::new ((void *)p) U{static_cast<Args &&>(args)...};
             else ::new ((void *)p) U(acul::forward<Args>(args)...);
         }
 
-        template <typename U>
-        static inline acul::enable_if_t<!acul::is_void_v<U>> destroy(U *p)
+        template <typename U> static inline acul::enable_if_t<!acul::is_void_v<U>> destroy(U *p)
         {
             if (!p) return;
             if constexpr (!acul::is_trivially_destructible_v<U>) p->~U();
         }
 
-        template <typename U>
-        static inline acul::enable_if_t<acul::is_void_v<U>> destroy(U *p)
-        {
-        }
+        template <typename U> static inline acul::enable_if_t<acul::is_void_v<U>> destroy(U *p) {}
 
-        template <typename U>
-        struct rebind
+        template <typename U> struct rebind
         {
             using other = mem_allocator<U>;
         };
     };
 
-    template <typename T, typename U>
-    bool operator==(const mem_allocator<T> &, const mem_allocator<U> &)
+    template <typename T, typename U> bool operator==(const mem_allocator<T> &, const mem_allocator<U> &)
     {
         return true;
     }
 
-    template <typename T, typename U>
-    bool operator!=(const mem_allocator<T> &, const mem_allocator<U> &)
+    template <typename T, typename U> bool operator!=(const mem_allocator<T> &, const mem_allocator<U> &)
     {
         return false;
     }
 
-    template <typename T, typename... Args>
-    inline T *alloc(Args &&...args)
+    template <typename T, typename... Args> inline T *alloc(Args &&...args)
     {
         auto ptr = mem_allocator<T>::allocate(1);
         if constexpr (!acul::is_trivially_constructible_v<T> || has_args<Args...>())
@@ -106,16 +120,14 @@ namespace acul
         return ptr;
     }
 
-    template <typename T, typename U>
-    inline T *alloc(acul::initializer_list<U> init_list)
+    template <typename T, typename U> inline T *alloc(acul::initializer_list<U> init_list)
     {
         auto ptr = mem_allocator<T>::allocate(1);
         mem_allocator<T>::construct(ptr, init_list);
         return ptr;
     }
 
-    template <typename T>
-    inline T *alloc_n(size_t size)
+    template <typename T> inline T *alloc_n(size_t size)
     {
         auto ptr = mem_allocator<T>::allocate(size);
         if constexpr (!acul::is_trivially_constructible_v<T>)
@@ -123,15 +135,13 @@ namespace acul
         return ptr;
     }
 
-    template <typename T>
-    inline void release(T *ptr)
+    template <typename T> inline void release(T *ptr)
     {
         if constexpr (!acul::is_trivially_destructible_v<T>) acul::mem_allocator<T>::destroy(ptr);
         acul::mem_allocator<T>::deallocate(ptr, 1);
     }
 
-    template <typename T>
-    inline void release(T *ptr, size_t size)
+    template <typename T> inline void release(T *ptr, size_t size)
     {
         if constexpr (!acul::is_trivially_destructible_v<T>)
             for (size_t i = 0; i < size; ++i) acul::mem_allocator<T>::destroy(ptr + i);
@@ -164,12 +174,10 @@ namespace acul
 
     inline size_t align_up(size_t x, size_t a) { return (x + (a - 1)) & ~(a - 1); }
 
-    template <class T>
-    inline T *align_up_ptr(T *p, size_t a)
+    template <class T> inline T *align_up_ptr(T *p, size_t a)
     {
         auto v = reinterpret_cast<size_t>(p);
         v = align_up(v, a);
         return reinterpret_cast<T *>(v);
     }
 } // namespace acul
-#endif

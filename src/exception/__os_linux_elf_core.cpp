@@ -1,17 +1,20 @@
 #include <acul/algorithm.hpp>
+#include <acul/array.hpp>
 #include <acul/bin_stream.hpp>
 #include <acul/exception/utils.hpp>
 #include <acul/io/fs/file.hpp>
-#include <acul/memory/shared_ptr.hpp>
+#include <acul/memory/unique_ptr.hpp>
 #include <acul/string/string_view_pool.hpp>
 #include <acul/string/utils.hpp>
 #include <dirent.h>
 #include <elf.h>
+#include <errno.h>
 #include <signal.h>
 #include <sys/procfs.h>
 #include <sys/ptrace.h>
 #include <sys/uio.h>
 #include <sys/wait.h>
+
 
 #define ELF_BUFFER_CHUNK 0x10000
 #define ELF_HDR_ALIGN    8
@@ -436,26 +439,63 @@ namespace acul
         }
     }
 
-    static bool seize_and_stop_threads(const vector<pid_t> &tids)
+    class stopped_threads
     {
-        for (pid_t tid : tids)
-            if (ptrace(PTRACE_SEIZE, tid, nullptr, 0) == -1) return false;
+        const vector<pid_t> &_tids;
+        size_t _seized = 0;
+        size_t _stopped = 0;
 
-        for (pid_t tid : tids)
+        static bool wait_for_stop(pid_t tid)
         {
-            if (ptrace(PTRACE_INTERRUPT, tid, nullptr, nullptr) == -1) return false;
             int status;
-            if (waitpid(tid, &status, 0) == -1 || !WIFSTOPPED(status)) return false;
+            pid_t result;
+            do
+            {
+                result = waitpid(tid, &status, __WALL);
+            } while (result == -1 && errno == EINTR);
+            return result == tid && WIFSTOPPED(status);
         }
-        return true;
-    }
 
-    ACUL_EXPORT bool create_mini_dump(pid_t pid, pid_t crash_tid, int crash_sig, const ucontext_t &uc, vector<char> &out)
+    public:
+        explicit stopped_threads(const vector<pid_t> &tids) : _tids(tids) {}
+        stopped_threads(const stopped_threads &) = delete;
+        stopped_threads &operator=(const stopped_threads &) = delete;
+        ~stopped_threads() { detach(); }
+
+        bool attach()
+        {
+            for (pid_t tid : _tids)
+            {
+                if (ptrace(PTRACE_SEIZE, tid, nullptr, 0) == -1) return false;
+                ++_seized;
+                if (ptrace(PTRACE_INTERRUPT, tid, nullptr, nullptr) == -1 || !wait_for_stop(tid)) return false;
+                ++_stopped;
+            }
+            return true;
+        }
+
+        void detach()
+        {
+            while (_seized > 0)
+            {
+                const pid_t tid = _tids[--_seized];
+                if (ptrace(PTRACE_DETACH, tid, nullptr, nullptr) == 0) continue;
+
+                // A seized thread must enter a ptrace-stop before it can be detached.
+                if (_seized >= _stopped && ptrace(PTRACE_INTERRUPT, tid, nullptr, nullptr) == 0 && wait_for_stop(tid))
+                    ptrace(PTRACE_DETACH, tid, nullptr, nullptr);
+            }
+        }
+    };
+
+    ACUL_EXPORT bool create_mini_dump(pid_t pid, pid_t crash_tid, int crash_sig, const ucontext_t &uc,
+                                      vector<char> &out)
     {
         // Build process view
         process_view pv{};
         if (!build_view(pid, pv)) return false;
-        if (!seize_and_stop_threads(pv.tids)) return false;
+        stopped_threads threads(pv.tids);
+        if (!threads.attach()) return false;
 
         // Buffer for writing
         bin_stream bw;
@@ -486,7 +526,7 @@ namespace acul
         memcpy(bw.data() + hdr_pos, hw.data(), hw.size());
 
         // Detach threads
-        for (pid_t tid : pv.tids) ptrace(PTRACE_DETACH, tid, nullptr, nullptr);
+        threads.detach();
 
         // Move to output
         out.assign(bw.begin(), bw.end());

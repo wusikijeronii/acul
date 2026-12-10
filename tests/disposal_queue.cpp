@@ -2,7 +2,6 @@
 #include <acul/time.hpp>
 #include <acul/utility.hpp>
 #include <acul/disposal_queue.hpp>
-#include <cassert>
 
 void test_disposal_queue()
 {
@@ -26,12 +25,12 @@ void test_disposal_queue()
     bool b2 = false;
     queue.emplace([&]() { b2 = true; });
 
-    assert(!queue.is_main_queue_empty());
+    ACUL_ASSERT(!queue.is_main_queue_empty());
     queue.flush();
 
-    assert(b0);
-    assert(b1);
-    assert(b2);
+    ACUL_ASSERT(b0);
+    ACUL_ASSERT(b1);
+    ACUL_ASSERT(b2);
 
     // Regular commands remain reentrant, while forced commands are executed
     // only after the callback that enqueued them has returned.
@@ -50,13 +49,13 @@ void test_disposal_queue()
     queue.emplace([&]() { order.push_back(5); });
     queue.flush();
 
-    assert(order.size() == 6);
-    assert(order[0] == 1);
-    assert(order[1] == 2);
-    assert(order[2] == 3);
-    assert(order[3] == 5);
-    assert(order[4] == 4);
-    assert(order[5] == 6);
+    ACUL_ASSERT(order.size() == 6);
+    ACUL_ASSERT(order[0] == 1);
+    ACUL_ASSERT(order[1] == 2);
+    ACUL_ASSERT(order[2] == 3);
+    ACUL_ASSERT(order[3] == 5);
+    ACUL_ASSERT(order[4] == 4);
+    ACUL_ASSERT(order[5] == 6);
 
     // Commands emitted while consuming the MT queue are main-thread dependencies
     // and execute synchronously, just like regular commands emitted by a main queue callback.
@@ -69,9 +68,9 @@ void test_disposal_queue()
     });
     queue.flush();
 
-    assert(queue.is_empty());
-    assert(order.size() == 3);
-    assert(order[0] == 1);
-    assert(order[1] == 2);
-    assert(order[2] == 3);
+    ACUL_ASSERT(queue.is_empty());
+    ACUL_ASSERT(order.size() == 3);
+    ACUL_ASSERT(order[0] == 1);
+    ACUL_ASSERT(order[1] == 2);
+    ACUL_ASSERT(order[2] == 3);
 }

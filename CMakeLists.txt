@@ -25,10 +25,7 @@ add_files(${PROJECT_NAME} RECURSE "${ACUL_SRC_DIR}/hash")
 add_files(${PROJECT_NAME} RECURSE "${ACUL_SRC_DIR}/exception")
 add_files(${PROJECT_NAME} RECURSE "${ACUL_SRC_DIR}/string")
 add_files(${PROJECT_NAME} "${ACUL_SRC_DIR}/io")
-
-if(ACUL_ZSTD_ENABLE)
-    add_files(${PROJECT_NAME} "${ACUL_SRC_DIR}/io/fs")
-endif()
+add_files(${PROJECT_NAME} "${ACUL_SRC_DIR}/io/fs")
 
 include("${ACUL_SRC_DIR}/isa.cmake")
 
@@ -47,9 +44,6 @@ set(ACUL_PUBLIC_LIBS TBB::tbb TBB::tbbmalloc)
 
 if(ACUL_ZSTD_ENABLE)
     set(ACUL_PRIVATE_LIBS zstd)
-endif()
-
-if(ACUL_ZSTD_ENABLE)
     target_compile_definitions(${PROJECT_NAME} PUBLIC ACUL_ZSTD_ENABLE)
 endif()
 
@@ -58,7 +52,7 @@ if(WIN32)
 endif()
 
 target_link_libraries(${PROJECT_NAME} PUBLIC ${ACUL_PUBLIC_LIBS})
-target_link_libraries(${PROJECT_NAME} PRIVATE ${ACUL_PRIVATE_LIBS})
+target_link_libraries(${PROJECT_NAME} PRIVATE ${ACUL_PRIVATE_LIBS} ${CMAKE_DL_LIBS})
 
 target_include_directories(${PROJECT_NAME} PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include

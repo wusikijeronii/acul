@@ -1,5 +1,5 @@
+#include <acul/assert.hpp>
 #include <acul/disposal_queue.hpp>
-#include <cassert>
 
 namespace acul
 {
@@ -15,7 +15,7 @@ namespace acul
 
     void disposal_queue::flush_main_queue()
     {
-        assert(_guard == guard_count && "Nested disposal queue flush is not supported");
+        ACUL_ASSERT(_guard == guard_count && "Nested disposal queue flush is not supported");
         struct guard_scope
         {
             size_t &value;
@@ -38,7 +38,7 @@ namespace acul
     void disposal_queue::flush_mt_queue()
     {
         if (!_mt_queue) return;
-        assert(_guard == guard_count && "Nested disposal queue flush is not supported");
+        ACUL_ASSERT(_guard == guard_count && "Nested disposal queue flush is not supported");
         struct guard_scope
         {
             size_t &value;

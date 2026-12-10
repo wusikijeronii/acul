@@ -3,7 +3,6 @@
 #include <acul/time.hpp>
 #include <acul/utility.hpp>
 #include <acul/task.hpp>
-#include <cassert>
 
 namespace
 {
@@ -64,7 +63,7 @@ void test_service_registration_during_dispatch()
     // Force registry reallocations while the worker is inside its first service.
     for (int i = 0; i < 128; ++i) sd.register_service(acul::alloc<CountingService>(count));
     resume.set_value();
-    assert(wait_count(count, 130));
+    ACUL_ASSERT(wait_count(count, 130));
 }
 
 void test_service_notification_during_dispatch()
@@ -73,7 +72,7 @@ void test_service_notification_during_dispatch()
     acul::task::service_dispatch sd;
     sd.register_service(acul::alloc<NotifyingService>(count));
     sd.run();
-    assert(wait_count(count, 2));
+    ACUL_ASSERT(wait_count(count, 2));
 }
 
 void test_task_simple()
@@ -83,7 +82,7 @@ void test_task_simple()
     auto t = acul::make_shared<task<int>>([] { return 42; });
     t->run();
     t->await();
-    assert(t->get() == 42);
+    ACUL_ASSERT(t->get() == 42);
 }
 
 void test_task_void()
@@ -94,7 +93,7 @@ void test_task_void()
     auto t = acul::make_shared<task<void>>([&flag] { flag = true; });
     t->run();
     t->await();
-    assert(flag);
+    ACUL_ASSERT(flag);
 }
 
 template <typename U, typename... Args>
@@ -112,8 +111,8 @@ void test_thread_dispatch_simple()
 
     auto t1 = dispatcher.dispatch([] { return 123; });
     auto t2 = dispatcher.dispatch([] { return 456; });
-    assert(t1->get() == 123);
-    assert(t2->get() == 456);
+    ACUL_ASSERT(t1->get() == 123);
+    ACUL_ASSERT(t2->get() == 456);
     dispatcher.await(true);
 }
 
@@ -128,10 +127,10 @@ void test_dispatch_releases_last_owner()
     });
     acul::atomic_weak_ptr<acul::task::task<void>> observer(handle);
     handle.reset();
-    assert(!observer.expired());
+    ACUL_ASSERT(!observer.expired());
     resume.set_value();
     dispatcher.await();
-    assert(ran && observer.expired());
+    ACUL_ASSERT(ran && observer.expired());
 }
 
 void test_thread_dispatch_void()
@@ -144,7 +143,7 @@ void test_thread_dispatch_void()
     auto t = dispatcher.dispatch([&done] { done = true; });
     dispatcher.await(false);
 
-    assert(done);
+    ACUL_ASSERT(done);
 }
 
 void test_shedule_service()
@@ -164,8 +163,8 @@ void test_shedule_service()
 
     scheduler->await(false);
 
-    assert(first);
-    assert(second);
+    ACUL_ASSERT(first);
+    ACUL_ASSERT(second);
 }
 
 void test_shedule_service_order()
@@ -185,9 +184,9 @@ void test_shedule_service_order()
 
     scheduler->await(false);
 
-    assert(result.size() == 2);
-    assert(result[0] == 2);
-    assert(result[1] == 1);
+    ACUL_ASSERT(result.size() == 2);
+    ACUL_ASSERT(result[0] == 2);
+    ACUL_ASSERT(result[1] == 1);
 }
 
 void test_task()

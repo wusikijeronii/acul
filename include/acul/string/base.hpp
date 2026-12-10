@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstring>
+#include "../cstring.hpp"
 #include "../type_traits.hpp"
 
 namespace acul

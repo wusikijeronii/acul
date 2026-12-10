@@ -1,48 +1,48 @@
 #include <acul/algorithm.hpp>
+#include <acul/assert.hpp>
 #include <acul/utility.hpp>
 #include <acul/vector.hpp>
-#include <cassert>
 
 void test_vector_basic()
 {
     acul::vector<int> v;
-    assert(v.empty());
-    assert(v.size() == 0);
+    ACUL_ASSERT(v.empty());
+    ACUL_ASSERT(v.size() == 0);
 
     v.push_back(1);
     v.push_back(2);
     v.push_back(3);
 
-    assert(!v.empty());
-    assert(v.size() == 3);
-    assert(v[0] == 1);
-    assert(v[1] == 2);
-    assert(v[2] == 3);
+    ACUL_ASSERT(!v.empty());
+    ACUL_ASSERT(v.size() == 3);
+    ACUL_ASSERT(v[0] == 1);
+    ACUL_ASSERT(v[1] == 2);
+    ACUL_ASSERT(v[2] == 3);
 
     v.clear();
-    assert(v.empty());
-    assert(v.size() == 0);
+    ACUL_ASSERT(v.empty());
+    ACUL_ASSERT(v.size() == 0);
 
     acul::vector<uint32_t> v2(10, 7);
-    assert(v2.size() == 10);
-    assert(v2[0] == 7);
+    ACUL_ASSERT(v2.size() == 10);
+    ACUL_ASSERT(v2[0] == 7);
 }
 
 void test_vector_resize_reserve()
 {
     acul::vector<int> v;
     v.reserve(10);
-    assert(v.capacity() >= 10);
-    assert(v.size() == 0);
+    ACUL_ASSERT(v.capacity() >= 10);
+    ACUL_ASSERT(v.size() == 0);
 
     v.resize(5);
-    assert(v.size() == 5);
+    ACUL_ASSERT(v.size() == 5);
 
     v[2] = 42;
-    assert(v[2] == 42);
+    ACUL_ASSERT(v[2] == 42);
 
     v.resize(2);
-    assert(v.size() == 2);
+    ACUL_ASSERT(v.size() == 2);
 }
 
 void test_vector_copy_move_assign()
@@ -53,31 +53,31 @@ void test_vector_copy_move_assign()
 
     // Copy
     acul::vector<int> v2 = v1;
-    assert(v2.size() == 2);
-    assert(v2[0] == 100);
-    assert(v2[1] == 200);
+    ACUL_ASSERT(v2.size() == 2);
+    ACUL_ASSERT(v2[0] == 100);
+    ACUL_ASSERT(v2[1] == 200);
 
     // Assign
     acul::vector<int> v3;
     v3 = v2;
-    assert(v3.size() == 2);
-    assert(v3[0] == 100);
-    assert(v3[1] == 200);
+    ACUL_ASSERT(v3.size() == 2);
+    ACUL_ASSERT(v3[0] == 100);
+    ACUL_ASSERT(v3[1] == 200);
 
     // Move
     acul::vector<int> v4 = acul::move(v1);
-    assert(v4.size() == 2);
-    assert(v4[0] == 100);
-    assert(v4[1] == 200);
-    assert(v1.empty() || v1.size() == 0);
+    ACUL_ASSERT(v4.size() == 2);
+    ACUL_ASSERT(v4[0] == 100);
+    ACUL_ASSERT(v4[1] == 200);
+    ACUL_ASSERT(v1.empty() || v1.size() == 0);
 
     // Assign move
     acul::vector<int> v5;
     v5 = acul::move(v2);
-    assert(v5.size() == 2);
-    assert(v5[0] == 100);
-    assert(v5[1] == 200);
-    assert(v2.empty() || v2.size() == 0);
+    ACUL_ASSERT(v5.size() == 2);
+    ACUL_ASSERT(v5[0] == 100);
+    ACUL_ASSERT(v5[1] == 200);
+    ACUL_ASSERT(v2.empty() || v2.size() == 0);
 }
 
 void test_vector_release()
@@ -89,14 +89,14 @@ void test_vector_release()
         v.push_back(9);
 
         int *raw = v.release();
-        assert(raw != nullptr);
+        ACUL_ASSERT(raw != nullptr);
 
-        assert(v.empty());
-        assert(v.size() == 0);
+        ACUL_ASSERT(v.empty());
+        ACUL_ASSERT(v.size() == 0);
 
-        assert(raw[0] == 7);
-        assert(raw[1] == 8);
-        assert(raw[2] == 9);
+        ACUL_ASSERT(raw[0] == 7);
+        ACUL_ASSERT(raw[1] == 8);
+        ACUL_ASSERT(raw[2] == 9);
 
         acul::release(raw);
     }
@@ -104,9 +104,9 @@ void test_vector_release()
     {
         acul::vector<int> v;
         int *raw = v.release();
-        assert(raw == nullptr);
-        assert(v.empty());
-        assert(v.size() == 0);
+        ACUL_ASSERT(raw == nullptr);
+        ACUL_ASSERT(v.empty());
+        ACUL_ASSERT(v.size() == 0);
     }
 }
 
@@ -117,14 +117,14 @@ void test_vector_front_back()
     v.push_back(10);
     v.push_back(15);
 
-    assert(v.front() == 5);
-    assert(v.back() == 15);
+    ACUL_ASSERT(v.front() == 5);
+    ACUL_ASSERT(v.back() == 15);
 
     v.front() = 1;
     v.back() = 99;
 
-    assert(v.front() == 1);
-    assert(v.back() == 99);
+    ACUL_ASSERT(v.front() == 1);
+    ACUL_ASSERT(v.back() == 99);
 }
 
 void test_vector_insert_erase()
@@ -132,23 +132,23 @@ void test_vector_insert_erase()
     acul::vector<int> v = {1, 2, 4};
 
     v.insert(v.begin() + 2, 3);
-    assert(v.size() == 4);
-    assert(v[2] == 3);
-    assert(v[3] == 4);
+    ACUL_ASSERT(v.size() == 4);
+    ACUL_ASSERT(v[2] == 3);
+    ACUL_ASSERT(v[3] == 4);
 
     v.erase(v.begin() + 1);
-    assert(v.size() == 3);
-    assert(v[0] == 1);
-    assert(v[1] == 3);
-    assert(v[2] == 4);
+    ACUL_ASSERT(v.size() == 3);
+    ACUL_ASSERT(v[0] == 1);
+    ACUL_ASSERT(v[1] == 3);
+    ACUL_ASSERT(v[2] == 4);
 }
 
 void test_vector_assign()
 {
     acul::vector<int> v;
     v.assign(5, 42);
-    assert(v.size() == 5);
-    for (auto &e : v) assert(e == 42);
+    ACUL_ASSERT(v.size() == 5);
+    for (auto &e : v) ACUL_ASSERT(e == 42);
 }
 
 void test_vector_iterators()
@@ -159,12 +159,12 @@ void test_vector_iterators()
     // Check construct
     acul::vector<int> b{v.begin(), v.end()};
 
-    assert(acul::find(v.begin(), v.end(), 12) != v.end());
-    assert(acul::find(v.begin(), v.end(), 999) == v.end());
+    ACUL_ASSERT(acul::find(v.begin(), v.end(), 12) != v.end());
+    ACUL_ASSERT(acul::find(v.begin(), v.end(), 999) == v.end());
 
     auto it = acul::find_if(v.begin(), v.end(), [](int x) { return x > 12; });
-    assert(it != v.end());
-    assert(*it == 13);
+    ACUL_ASSERT(it != v.end());
+    ACUL_ASSERT(*it == 13);
 }
 
 void test_vector()
@@ -174,12 +174,14 @@ void test_vector()
     try
     {
         values.reserve(acul::mem_allocator<int>::max_size() + 1);
-        assert(false);
+        ACUL_ASSERT(false);
     }
-    catch (const acul::bad_alloc &) {}
-    assert(values.capacity() == capacity && values.size() == 2 && values[1] == 7);
+    catch (const acul::bad_alloc &)
+    {
+    }
+    ACUL_ASSERT(values.capacity() == capacity && values.size() == 2 && values[1] == 7);
     values.push_back(9);
-    assert(values.back() == 9);
+    ACUL_ASSERT(values.back() == 9);
     test_vector_basic();
     test_vector_resize_reserve();
     test_vector_copy_move_assign();

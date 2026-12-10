@@ -1,7 +1,7 @@
-#ifndef APP_ACUL_LOG_H
-#define APP_ACUL_LOG_H
+#pragma once
 
 #include <oneapi/tbb/concurrent_queue.h>
+#include "assert.hpp"
 #include "hash/hashmap.hpp"
 #include "io/iostream.hpp"
 #include "io/ofstream.hpp"
@@ -9,6 +9,7 @@
 #include "io/path.hpp"
 #include "string/sstream.hpp"
 #include "task.hpp"
+
 
 namespace acul::log
 {
@@ -192,8 +193,7 @@ namespace acul::log
          * @param flags The flags to open the log file with.
          * @return A pointer to the added Logger object.
          */
-        template <typename T, typename... Args>
-        inline T *add_logger(const string &name, Args &&...args)
+        template <typename T, typename... Args> inline T *add_logger(const string &name, Args &&...args)
         {
             if (_loggers.find(name) != _loggers.end()) remove_logger(name);
             auto *logger = acul::alloc<T>(name, acul::forward<Args>(args)...);
@@ -249,7 +249,7 @@ namespace acul::log
 
     inline logger_base *get_default_logger()
     {
-        assert(detail::g_log_ctx.default_logger);
+        ACUL_ASSERT(detail::g_log_ctx.default_logger);
         return detail::g_log_ctx.default_logger;
     }
 
@@ -276,4 +276,3 @@ namespace acul::log
 #define LOG_WARN(...)  ACUL_LOG_DEFAULT(acul::log::level::warn, __VA_ARGS__)
 #define LOG_ERROR(...) ACUL_LOG_DEFAULT(acul::log::level::error, __VA_ARGS__)
 #define LOG_FATAL(...) ACUL_LOG_DEFAULT(acul::log::level::fatal, __VA_ARGS__)
-#endif

@@ -1,11 +1,11 @@
 #include <acul/algorithm.hpp>
-#include <acul/utility.hpp>
 #include <acul/functional/unique_function.hpp>
 #include <acul/io/fs/file.hpp>
 #include <acul/string/string.hpp>
-#include <cassert>
-#include <cerrno>
+#include <acul/utility.hpp>
+#include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -15,7 +15,9 @@
 namespace acul::fs::detail
 {
     directory_cursor::directory_cursor(directory_cursor &&other) noexcept
-        : prefix(acul::move(other.prefix)), volume(other.volume), id(other.id),
+        : prefix(acul::move(other.prefix)),
+          volume(other.volume),
+          id(other.id),
           handle(acul::exchange(other.handle, nullptr))
     {
     }
@@ -63,14 +65,15 @@ namespace acul::fs::detail
                 if (S_ISDIR(info.st_mode)) kind = DT_DIR;
                 else if (S_ISREG(info.st_mode)) kind = DT_REG;
             }
-            type = kind == DT_DIR ? directory_entry_type::directory :
-                   kind == DT_REG ? directory_entry_type::regular : directory_entry_type::other;
+            type = kind == DT_DIR   ? directory_entry_type::directory
+                   : kind == DT_REG ? directory_entry_type::regular
+                                    : directory_entry_type::other;
             path = prefix + name;
             return true;
         }
         return false;
     }
-}
+} // namespace acul::fs::detail
 
 namespace acul::fs
 {
@@ -80,6 +83,29 @@ namespace acul::fs
         {
             if (filename.empty()) return -1;
             return open(filename.c_str(), O_RDWR | O_CREAT, 0644);
+        }
+
+        int write_all(int fd, const char *buffer, size_t size)
+        {
+            while (size > 0)
+            {
+                const size_t count = acul::min(size, static_cast<size_t>(SSIZE_MAX));
+                const ssize_t written = write(fd, buffer, count);
+                if (written < 0 && errno == EINTR) continue;
+                if (written <= 0) return written < 0 ? errno : EIO;
+                buffer += written;
+                size -= static_cast<size_t>(written);
+            }
+            return 0;
+        }
+
+        int prepare_copy_destination(int src_fd, int dst_fd)
+        {
+            struct stat source, destination;
+            if (fstat(src_fd, &source) != 0 || fstat(dst_fd, &destination) != 0) return errno;
+            if (source.st_dev == destination.st_dev && source.st_ino == destination.st_ino) return EINVAL;
+            if (S_ISREG(destination.st_mode) && ftruncate(dst_fd, 0) != 0) return errno;
+            return 0;
         }
     } // namespace
 
@@ -133,27 +159,25 @@ namespace acul::fs
 
     op_result write_by_block(const string &filename, const char *buffer, size_t block_size)
     {
+        if (block_size == 0) return make_op_error(ACUL_OP_INVALID_SIZE);
         int fd = open(filename.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd < 0) return make_op_error(ACUL_OP_WRITE_ERROR, errno);
 
-        size_t buffer_size = null_terminated_length(buffer);
-        size_t num_blocks = (buffer_size + block_size - 1) / block_size;
-
-        for (size_t block_index = 0; block_index < num_blocks; ++block_index)
+        size_t remaining = null_terminated_length(buffer);
+        while (remaining > 0)
         {
-            size_t offset = block_index * block_size;
-            size_t size = acul::min(buffer_size - offset, block_size);
-
-            ssize_t written = write(fd, buffer + offset, size);
-            if (written < 0 || static_cast<size_t>(written) < size)
+            const size_t size = acul::min(remaining, block_size);
+            const int error = write_all(fd, buffer, size);
+            if (error != 0)
             {
-                int err = errno;
                 close(fd);
-                return make_op_error(ACUL_OP_WRITE_ERROR, err);
+                return make_op_error(ACUL_OP_WRITE_ERROR, error);
             }
+            buffer += size;
+            remaining -= size;
         }
 
-        close(fd);
+        if (close(fd) != 0) return make_op_error(ACUL_OP_WRITE_ERROR, errno);
         return make_op_success();
     }
 
@@ -162,8 +186,7 @@ namespace acul::fs
         int src_fd = open(src, O_RDONLY);
         if (src_fd < 0) return make_op_error(ACUL_OP_READ_ERROR, errno);
 
-        int flags = O_WRONLY | O_CREAT;
-        flags |= overwrite ? O_TRUNC : O_EXCL;
+        const int flags = O_WRONLY | O_CREAT | (overwrite ? 0 : O_EXCL);
 
         int dst_fd = open(dst, flags, 0644);
         if (dst_fd < 0)
@@ -176,30 +199,40 @@ namespace acul::fs
             return make_op_error(ACUL_OP_WRITE_ERROR, err);
         }
 
-        char buffer[4096];
-        ssize_t bytes_read;
-        while ((bytes_read = read(src_fd, buffer, sizeof(buffer))) > 0)
+        if (overwrite)
         {
-            ssize_t bytes_written = write(dst_fd, buffer, bytes_read);
-            if (bytes_written != bytes_read)
+            const int error = prepare_copy_destination(src_fd, dst_fd);
+            if (error != 0)
             {
-                int err = errno;
                 close(src_fd);
                 close(dst_fd);
-                return make_op_error(ACUL_OP_WRITE_ERROR, err);
+                return make_op_error(ACUL_OP_WRITE_ERROR, error);
             }
         }
 
-        if (bytes_read < 0)
+        char buffer[4096];
+        ssize_t bytes_read;
+        while ((bytes_read = read(src_fd, buffer, sizeof(buffer))) != 0)
         {
-            int err = errno;
-            close(src_fd);
-            close(dst_fd);
-            return make_op_error(ACUL_OP_READ_ERROR, err);
+            if (bytes_read < 0)
+            {
+                const int error = errno;
+                if (error == EINTR) continue;
+                close(src_fd);
+                close(dst_fd);
+                return make_op_error(ACUL_OP_READ_ERROR, error);
+            }
+            const int error = write_all(dst_fd, buffer, static_cast<size_t>(bytes_read));
+            if (error != 0)
+            {
+                close(src_fd);
+                close(dst_fd);
+                return make_op_error(ACUL_OP_WRITE_ERROR, error);
+            }
         }
 
         close(src_fd);
-        close(dst_fd);
+        if (close(dst_fd) != 0) return make_op_error(ACUL_OP_WRITE_ERROR, errno);
         return make_op_success();
     }
 

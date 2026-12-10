@@ -1,8 +1,8 @@
-#include <acul/utility.hpp>
-#include <acul/memory/alloc.hpp>
-//
+#include <acul/assert.hpp>
 #include <acul/functional/function.hpp>
 #include <acul/functional/unique_function.hpp>
+#include <acul/memory/alloc.hpp>
+#include <acul/utility.hpp>
 
 using namespace acul;
 
@@ -11,10 +11,10 @@ void test_function()
     int data = 0;
     function<void()> fn_void = [&data]() { data = 1; };
     fn_void();
-    assert(data == 1);
+    ACUL_ASSERT(data == 1);
 
     function<int(int, int)> fn_int = [](int a, int b) { return a + b; };
-    assert(fn_int(2, 3) == 5);
+    ACUL_ASSERT(fn_int(2, 3) == 5);
 }
 
 void test_unique_function()
@@ -22,10 +22,10 @@ void test_unique_function()
     int data = 0;
     unique_function<void()> fn_void = [&data]() { data = 1; };
     fn_void();
-    assert(data == 1);
+    ACUL_ASSERT(data == 1);
 
     unique_function<int(int, int)> fn_int = [](int a, int b) { return a + b; };
-    assert(fn_int(2, 3) == 5);
+    ACUL_ASSERT(fn_int(2, 3) == 5);
 }
 
 namespace
@@ -39,8 +39,7 @@ namespace
         int payload[32] = {73};
         int operator()() const { throw call_failure{payload[0]}; }
     };
-    template <typename Callable>
-    void expect_call_failure(const Callable &callable, int code)
+    template <typename Callable> void expect_call_failure(const Callable &callable, int code)
     {
         bool caught = false;
         try
@@ -51,7 +50,7 @@ namespace
         {
             caught = error.code == code;
         }
-        assert(caught);
+        ACUL_ASSERT(caught);
     }
     void test_exception_propagation()
     {
@@ -88,7 +87,7 @@ void test_functional()
     acul::function<int()> a{Target(copies)};
     acul::function<int()> b = [] { return 17; };
     a.swap(b);
-    assert(a() == 17 && b() == 13 && copies == 0);
+    ACUL_ASSERT(a() == 17 && b() == 13 && copies == 0);
     test_function();
     test_unique_function();
     test_exception_propagation();

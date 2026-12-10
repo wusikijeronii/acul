@@ -1,13 +1,13 @@
 #pragma once
-#include <cassert>
+
+#include "../assert.hpp"
 #include "../scalars.hpp"
 #include "alloc.hpp"
 
 namespace acul
 {
     // Pointer Array or Stack
-    template <typename T>
-    struct paos
+    template <typename T> struct paos
     {
         using value_type = T;
         using reference = T &;
@@ -36,12 +36,12 @@ namespace acul
 
         reference operator[](u32 index)
         {
-            assert(_count > 1 && "paos is not an array");
+            ACUL_ASSERT(_count > 1 && "paos is not an array");
             return _array[index];
         }
         const_reference operator[](u32 index) const
         {
-            assert(_count > 1 && "paos is not an array");
+            ACUL_ASSERT(_count > 1 && "paos is not an array");
             return _array[index];
         }
 
@@ -51,20 +51,20 @@ namespace acul
         // Get value on stack
         reference value()
         {
-            assert(_count <= 1 && "paos is an array");
+            ACUL_ASSERT(_count <= 1 && "paos is an array");
             return _stack;
         }
 
         // Get value on stack
         const_reference value() const
         {
-            assert(_count <= 1 && "paos is an array");
+            ACUL_ASSERT(_count <= 1 && "paos is an array");
             return _stack;
         }
 
         void value(const_reference value)
         {
-            assert(_count <= 1 && "paos is an array");
+            ACUL_ASSERT(_count <= 1 && "paos is an array");
             _stack = value;
         }
 

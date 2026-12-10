@@ -1,6 +1,8 @@
 #pragma once
+
 #include <acul/limits.hpp>
-#include <acul/math.hpp>
+#include <acul/math/common.hpp>
+#include <acul/math/exponential.hpp>
 #include <acul/scalars.hpp>
 #include <acul/type_traits.hpp>
 #include <string.h>
@@ -106,8 +108,7 @@ namespace acul::decimal
         int exponent;
     };
 
-    template <class T>
-    Decimal decompose(T value)
+    template <class T> Decimal decompose(T value)
     {
         constexpr int bits = numeric_limits<T>::digits;
         static_assert(numeric_limits<T>::is_iec559);
@@ -153,8 +154,7 @@ namespace acul::decimal
         return {digits, decimal_exponent};
     }
 
-    template <class T>
-    int round_trip(T value, char *buffer, size_t size)
+    template <class T> int round_trip(T value, char *buffer, size_t size)
     {
         char text[32], storage[20];
         char *start = size >= sizeof(text) ? buffer : text;

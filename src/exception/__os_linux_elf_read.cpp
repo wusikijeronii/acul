@@ -1,9 +1,9 @@
 #include <acul/algorithm.hpp>
+#include <acul/cstring.hpp>
 #include <acul/hash/hashmap.hpp>
 #include <acul/io/fs/file.hpp>
 #include <acul/string/string_view_pool.hpp>
 #include <acul/string/utils.hpp>
-#include <cstring>
 #include "elf_read.hpp"
 
 namespace acul
@@ -100,11 +100,6 @@ namespace acul
 
         collect_sec(symtab, module);
         collect_sec(dynsym, module);
-
-        vector<uintptr_t> keys;
-        keys.reserve(module.symbols.size());
-        for (const auto &p : module.symbols) keys.push_back(p.first);
-        acul::sort(keys.begin(), keys.end());
 
         munmap(data, st.st_size);
         return true;

@@ -1,12 +1,13 @@
 #pragma once
 
 #include <acul/compile_attributes.h>
-#include <cassert>
+#include "../../assert.hpp"
 #include "../../exception/exception.hpp"
 #include "../../iterator.hpp"
 #include "../../memory/alloc.hpp"
 #include "../../optional.hpp"
 #include "../../pair.hpp"
+#include "../../scalars.hpp"
 
 #define AHM_INACTIVE 0xFFFFFFFFu
 #ifndef AHM_LOAD_FACTOR
@@ -18,8 +19,7 @@
 
 namespace acul::detail
 {
-    template <typename Alloc, typename Traits>
-    class raw_hashtable
+    template <typename Alloc, typename Traits> class raw_hashtable
     {
     public:
         using size_type = typename Traits::size_type;
@@ -36,8 +36,7 @@ namespace acul::detail
         using hasher = typename Traits::hasher;
         using key_equal = typename Traits::key_equal;
 
-        template <typename value_ret_t>
-        class basic_iterator
+        template <typename value_ret_t> class basic_iterator
         {
         public:
             using iterator_category = forward_iterator_tag;
@@ -48,8 +47,8 @@ namespace acul::detail
 
             basic_iterator() noexcept : _h(nullptr), _idx(0) {}
             basic_iterator(const raw_hashtable *h, size_type idx) noexcept : _h(h), _idx(idx) {}
-            template <typename P>
-            basic_iterator(const basic_iterator<P> &other) noexcept : _h(other._h), _idx(other._idx)
+            template <typename P> basic_iterator(const basic_iterator<P> &other) noexcept
+                : _h(other._h), _idx(other._idx)
             {
             }
 
@@ -79,7 +78,7 @@ namespace acul::detail
             friend class raw_hashtable;
             ACUL_FORCEINLINE void advance() noexcept
             {
-                assert(_h);
+                ACUL_ASSERT(_h);
                 if (_idx >= _h->_num_buckets) return;
                 size_type i = _idx + 1;
                 const size_type n = _h->_num_buckets;
@@ -179,8 +178,7 @@ namespace acul::detail
             for (const auto &kv : ilist) emplace(kv);
         }
 
-        template <class InputIt>
-        raw_hashtable(InputIt first, InputIt last, size_type bucket_count = 8)
+        template <class InputIt> raw_hashtable(InputIt first, InputIt last, size_type bucket_count = 8)
             : _values(nullptr), _next(nullptr), _mask(0), _num_buckets(0), _num_filled(0), _last(0)
         {
             using Cat = typename iterator_traits<InputIt>::iterator_category;
@@ -284,8 +282,7 @@ namespace acul::detail
             _last = 0;
         }
 
-        template <class... Args>
-        ACUL_FORCEINLINE pair<iterator, bool> emplace(Args &&...args)
+        template <class... Args> ACUL_FORCEINLINE pair<iterator, bool> emplace(Args &&...args)
         {
             if (uint64_t(_num_filled + 1) * 100 >= uint64_t(_num_buckets) * AHM_LOAD_FACTOR)
                 rehash(get_next_capacity());
@@ -483,8 +480,7 @@ namespace acul::detail
 
         size_type count(const key_type &key) const noexcept { return bucket(key) != _num_buckets ? 1 : 0; }
 
-        template <typename U>
-        size_type count(const U &key) const noexcept
+        template <typename U> size_type count(const U &key) const noexcept
         {
             return bucket(key) != _num_buckets ? 1 : 0;
         }
@@ -553,8 +549,7 @@ namespace acul::detail
 
         iterator insert(const_iterator /*hint*/, value_type &&x) { return insert(acul::move(x)).first; }
 
-        template <class InputIt>
-        void insert(InputIt first, InputIt last)
+        template <class InputIt> void insert(InputIt first, InputIt last)
         {
             using Cat = typename iterator_traits<InputIt>::iterator_category;
             if constexpr (is_base_of_v<forward_iterator_tag, Cat>)
@@ -913,8 +908,7 @@ namespace acul::detail
             return place_kv_at(sel.pos, sel.link_from, acul::move(kv));
         }
 
-        template <class Kx, class... Args>
-        ACUL_FORCEINLINE pair<iterator, bool> insert_kv(Kx &&key, Args &&...margs)
+        template <class Kx, class... Args> ACUL_FORCEINLINE pair<iterator, bool> insert_kv(Kx &&key, Args &&...margs)
         {
             if constexpr (acul::is_same_v<mapped_type, acul::false_type>)
             {
@@ -1097,3 +1091,16 @@ namespace acul::detail
         }
     };
 } // namespace acul::detail
+
+namespace acul
+{
+    template <typename Alloc, typename Traits>
+    size_t memory_usage_of(memory_usage_tag, const detail::raw_hashtable<Alloc, Traits> &table)
+    {
+        using Value = typename Traits::value_type;
+        size_t bytes = sizeof(table) + table.bucket_count() * (sizeof(Value) + sizeof(u32));
+        if constexpr (has_memory_usage<Value>)
+            for (const auto &value : table) bytes += get_memory_usage(value) - sizeof(Value);
+        return bytes;
+    }
+} // namespace acul

@@ -30,8 +30,19 @@ namespace acul::detail
         ::acul::detail::report_assertion_failure("Required condition failed", condition, __FILE__, __LINE__)
 #endif
 
+// Assert in Debug build only
+#ifdef NDEBUG
+    #define ACUL_ASSERT(condition) ((void)0)
+#else
+    #define ACUL_ASSERT(condition)                                                   \
+        do                                                                           \
+        {                                                                            \
+            if (ACUL_UNLIKELY(!(condition))) ACUL_DETAIL_ASSERT_FAILURE(#condition); \
+        } while (0)
+#endif
+
 // Assert in Debug and return the fallback in Release. Omit the fallback for void.
-#define ACUL_ASSERT(condition, ...)                 \
+#define ACUL_ENSURE(condition, ...)                 \
     do                                              \
     {                                               \
         if (ACUL_UNLIKELY(!(condition)))            \

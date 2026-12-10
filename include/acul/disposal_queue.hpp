@@ -27,8 +27,7 @@ namespace acul
         virtual ~mem_cache() = default;
     };
 
-    template <typename T>
-    struct shared_mem_cache : mem_cache
+    template <typename T> struct shared_mem_cache : mem_cache
     {
         shared_ptr<T> ptr;
 
@@ -78,24 +77,21 @@ namespace acul
             push_mt(acul::move(d));
         }
 
-        template <class F>
-        void emplace(F &&f, bool force = false)
+        template <class F> void emplace(F &&f, bool force = false)
         {
             mem_data d;
             d.cache_list.push_back(make_unique<mem_cache>(acul::forward<F>(f)));
             push(acul::move(d), force);
         }
 
-        template <class F>
-        void emplace_mt(F &&f)
+        template <class F> void emplace_mt(F &&f)
         {
             mem_data d;
             d.cache_list.push_back(make_unique<mem_cache>(acul::forward<F>(f)));
             push_mt(acul::move(d));
         }
 
-        template <class F>
-        void push(unique_ptr<mem_cache> cache, F &&func, bool force = false)
+        template <class F> void push(unique_ptr<mem_cache> cache, F &&func, bool force = false)
         {
             mem_data d;
             d.cache_list.push_back(acul::move(cache));
@@ -103,8 +99,7 @@ namespace acul
             push(acul::move(d), force);
         }
 
-        template <class F>
-        void push_mt(unique_ptr<mem_cache> cache, F &&func)
+        template <class F> void push_mt(unique_ptr<mem_cache> cache, F &&func)
         {
             mem_data d;
             d.cache_list.push_back(acul::move(cache));
@@ -149,7 +144,7 @@ namespace acul
     inline bool disposal_queue::is_mt_queue_empty() const { return !_mt_queue || _mt_queue->queue.empty(); }
     inline void disposal_queue::push_mt(mem_data &&data)
     {
-        assert(_mt_queue && "MT disposal queue is not enabled");
+        ACUL_ASSERT(_mt_queue && "MT disposal queue is not enabled");
         _mt_queue->queue.push(acul::move(data));
     }
 } // namespace acul

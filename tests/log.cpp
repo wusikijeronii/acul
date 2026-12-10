@@ -2,7 +2,6 @@
 #include <acul/io/fs/file.hpp>
 #include <acul/log.hpp>
 #include <acul/task.hpp>
-#include <cassert>
 
 void test_log()
 {
@@ -13,12 +12,12 @@ void test_log()
     auto *service = acul::alloc<log_service>();
     sd.register_service(service);
     sd.run();
-    assert(service->level == level::trace);
+    ACUL_ASSERT(service->level == level::trace);
 
     auto *console = service->add_logger<console_logger>("console");
     set_default_logger(console);
     console->set_pattern("%(color_auto)[%(level_name)]%(ascii_time)%(thread)%(message)%(color_off)\n");
-    assert(console->name() == "console");
+    ACUL_ASSERT(console->name() == "console");
 
     service->log(console, level::debug, "Test debug log: %d", 123);
     service->log(console, level::trace, "Test trace log: %d", 123);
@@ -28,25 +27,25 @@ void test_log()
     service->log(console, level::fatal, "Test fatal log: %d", 123);
 
     logger_base *fetched = service->get_logger("console");
-    assert(fetched == console);
+    ACUL_ASSERT(fetched == console);
     service->await(true);
     service->log(console, level::info, "Log after forced await: %d", 321);
     service->await();
     service->remove_logger("console");
-    assert(service->get_logger("console") == nullptr);
-    assert(acul::log::detail::g_log_ctx.default_logger == nullptr);
+    ACUL_ASSERT(service->get_logger("console") == nullptr);
+    ACUL_ASSERT(acul::log::detail::g_log_ctx.default_logger == nullptr);
 
     service->add_logger<console_logger>("duplicate");
     auto *second_duplicate = service->add_logger<console_logger>("duplicate");
-    assert(service->get_logger("duplicate") == second_duplicate);
+    ACUL_ASSERT(service->get_logger("duplicate") == second_duplicate);
     service->remove_logger("duplicate");
 
     const char *output_dir = getenv("TEST_OUTPUT_DIR");
-    assert(output_dir);
+    ACUL_ASSERT(output_dir);
 
     string filepath = string(output_dir) + "/test_log.txt";
     auto *filelog = service->add_logger<file_logger>("file", filepath, acul::ios::out);
-    assert(filelog->stream().good());
+    ACUL_ASSERT(filelog->stream().good());
     filelog->set_pattern("%(message)\n");
 
     set_default_logger(filelog);
@@ -57,10 +56,10 @@ void test_log()
 
     {
         vector<char> buffer;
-        assert(fs::read_binary(filepath, buffer));
+        ACUL_ASSERT(fs::read_binary(filepath, buffer));
 
         string content(buffer.data(), buffer.size());
-        assert(content.find("File log: 456") != string::npos);
+        ACUL_ASSERT(content.find("File log: 456") != string::npos);
     }
 
     fs::remove_file(filepath.c_str());

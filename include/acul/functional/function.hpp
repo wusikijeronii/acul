@@ -1,15 +1,13 @@
 #pragma once
 
-#include <acul/cstddef.hpp>
-#include <cassert>
+#include "../assert.hpp"
 #include "../fwd/functional.hpp"
 #include "../type_traits.hpp"
 #include "../utility.hpp"
 
 namespace acul
 {
-    template <class R, class... A, size_t S, template <class> class Alloc>
-    class function<R(A...), S, Alloc>
+    template <class R, class... A, size_t S, template <class> class Alloc> class function<R(A...), S, Alloc>
     {
         static constexpr size_t storage_align = alignof(void *);
         struct vtable_t
@@ -23,22 +21,19 @@ namespace acul
         alignas(storage_align) unsigned char _storage[S];
         const vtable_t *_vt = nullptr;
 
-        template <class T>
-        static T *&as_ptr(void *storage) noexcept
+        template <class T> static T *&as_ptr(void *storage) noexcept
         {
             static_assert(S >= sizeof(void *), "SBO must be >= sizeof(void*) to allow heap fallback");
             return *reinterpret_cast<T **>(storage);
         }
 
-        template <class T>
-        static T *const &as_ptr(const void *storage) noexcept
+        template <class T> static T *const &as_ptr(const void *storage) noexcept
         {
             static_assert(S >= sizeof(void *), "SBO must be >= sizeof(void*) to allow heap fallback");
             return *reinterpret_cast<T *const *>(storage);
         }
 
-        template <class Fn>
-        static const vtable_t *vt_inplace() noexcept
+        template <class Fn> static const vtable_t *vt_inplace() noexcept
         {
             static const vtable_t vt{
                 // invoke
@@ -67,8 +62,7 @@ namespace acul
             return &vt;
         }
 
-        template <class Fn>
-        static const vtable_t *vt_heap() noexcept
+        template <class Fn> static const vtable_t *vt_heap() noexcept
         {
             static const vtable_t vt{// invoke (storage contains Fn*)
                                      [](void *s, A &&...a) -> R {
@@ -97,8 +91,7 @@ namespace acul
             return &vt;
         }
 
-        template <class F>
-        void set(F &&f)
+        template <class F> void set(F &&f)
         {
             using Fn = acul::decay_t<F>;
             static_assert(acul::is_copy_constructible_v<Fn>, "function target must be copy constructible");
@@ -164,8 +157,7 @@ namespace acul
             return *this;
         }
 
-        template <class F, class = acul::enable_if_t<!acul::is_same_v<acul::decay_t<F>, function>>>
-        function(F &&f)
+        template <class F, class = acul::enable_if_t<!acul::is_same_v<acul::decay_t<F>, function>>> function(F &&f)
         {
             set(acul::forward<F>(f));
         }
@@ -185,7 +177,7 @@ namespace acul
 
         R operator()(A... args) const
         {
-            assert(_vt);
+            ACUL_ASSERT(_vt);
             return _vt->invoke((void *)_storage, acul::forward<A>(args)...);
         }
         explicit operator bool() const noexcept { return _vt != nullptr; }

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cassert>
 #include "hash/hashmap.hpp"
 #include "scalars.hpp"
 #include "type_traits.hpp"
@@ -27,8 +26,7 @@ namespace acul::events
 
     inline u64 make_post_event_id(u64 id) { return id | 0x8000000000000000ULL; }
 
-    template <typename T>
-    struct data_event final : event
+    template <typename T> struct data_event final : event
     {
     public:
         T data;
@@ -51,8 +49,7 @@ namespace acul::events
     };
 
     // Template class for listeners specific to a type of event.
-    template <typename E>
-    class listener final : public listener_base
+    template <typename E> class listener final : public listener_base
     {
         unique_function<void(E &)> _listener;
 
@@ -77,8 +74,7 @@ namespace acul::events
         int prio;
     };
 
-    template <class E>
-    static void thunk(void *ctx, event &ev)
+    template <class E> static void thunk(void *ctx, event &ev)
     {
         auto &e = static_cast<E &>(ev);
         reinterpret_cast<listener<E> *>(ctx)->invoke(e);
@@ -95,8 +91,7 @@ namespace acul::events
         const_iterator begin() const { return _nodes.begin(); }
         const_iterator end() const { return _nodes.end(); }
 
-        template <class E>
-        void add(void *owner, listener<E> *L, int prio)
+        template <class E> void add(void *owner, listener<E> *L, int prio)
         {
             remove_by_owner(owner);
             event_node n{owner, &thunk<E>, (void *)L, prio};
@@ -152,8 +147,7 @@ namespace acul::events
             return false;
         }
 
-        template <class E>
-        void dispatch(E &e)
+        template <class E> void dispatch(E &e)
         {
             for (auto &n : _nodes) n.call(n.ctx, e);
         }
@@ -206,8 +200,7 @@ namespace acul::events
         eg->template dispatch<E>(e);
     }
 
-    template <class E, class... Args>
-    inline void dispatch_event_group(event_group *eg, Args &&...args)
+    template <class E, class... Args> inline void dispatch_event_group(event_group *eg, Args &&...args)
     {
         if (!eg) return;
         E e(acul::forward<Args>(args)...);
@@ -224,8 +217,7 @@ namespace acul::events
             listener_base *ptr;
         };
 
-        template <class E>
-        iterator add_listener(void *owner, u64 id, unique_function<void(E &)> &&fn, int priority = 5)
+        template <class E> iterator add_listener(void *owner, u64 id, unique_function<void(E &)> &&fn, int priority = 5)
         {
             static_assert(is_base_of_v<event, E>, "E must inherit event");
             auto *L = alloc<listener<E>>(acul::move(fn));
@@ -234,8 +226,7 @@ namespace acul::events
             return iterator{id, priority, L};
         }
 
-        template <typename Listener>
-        void bind_event(void *owner, u64 id, Listener &&fn, int priority = 5)
+        template <typename Listener> void bind_event(void *owner, u64 id, Listener &&fn, int priority = 5)
         {
             using arg_t = typename acul::lambda_arg_traits<Listener>::argument_type;
             using E = remove_reference_t<arg_t>;
@@ -266,8 +257,7 @@ namespace acul::events
             return (it != _slots.end()) ? it->second : nullptr;
         }
 
-        template <class E, enable_if_t<is_base_of_v<event, E>, int> = 0>
-        void dispatch(E &e)
+        template <class E, enable_if_t<is_base_of_v<event, E>, int> = 0> void dispatch(E &e)
         {
             auto it = _slots.find(e.id);
             if (it != _slots.end() && it->second) it->second->template dispatch<E>(e);
@@ -278,8 +268,7 @@ namespace acul::events
             event e{id};
             dispatch(e);
         }
-        template <typename T>
-        inline void dispatch(u64 id, T &&data)
+        template <typename T> inline void dispatch(u64 id, T &&data)
         {
             data_event<acul::decay_t<T>> e{id, acul::forward<T>(data)};
             dispatch(e);
@@ -331,8 +320,7 @@ namespace acul::events
 
 namespace std
 {
-    template <>
-    struct hash<acul::events::event>
+    template <> struct hash<acul::events::event>
     {
         size_t operator()(const acul::events::event &event) const { return event.id; }
     };

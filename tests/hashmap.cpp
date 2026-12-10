@@ -31,14 +31,14 @@ namespace
             for (int i = 0; i < 100; ++i)
             {
                 destination = source;
-                assert(destination.size() == 1 && destination[7] == 42);
-                assert(CountingAlloc::live_blocks == live);
+                ACUL_ASSERT(destination.size() == 1 && destination[7] == 42);
+                ACUL_ASSERT(CountingAlloc::live_blocks == live);
             }
             source = acul::move(destination);
             source = destination; // Copy from a moved-from, empty table.
-            assert(source.empty());
+            ACUL_ASSERT(source.empty());
         }
-        assert(CountingAlloc::live_blocks == 0);
+        ACUL_ASSERT(CountingAlloc::live_blocks == 0);
     }
 } // namespace
 

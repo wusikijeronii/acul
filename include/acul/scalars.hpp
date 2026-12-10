@@ -1,7 +1,6 @@
 #pragma once
 
-#include <cstdint>
-#include <stddef.h>
+#include <stdint.h>
 
 using i8 = int8_t;
 using i16 = int16_t;

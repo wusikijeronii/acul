@@ -795,4 +795,14 @@ namespace acul
         splice_before(pos, other, first, last);
     }
 
+
+    template <typename T, typename Alloc>
+    size_t memory_usage_of(memory_usage_tag, const list<T, Alloc> &values)
+    {
+        using Node = remove_pointer_t<typename list<T, Alloc>::pointer>;
+        size_t bytes = sizeof(values);
+        for (const auto &value : values) bytes += sizeof(Node) + get_memory_usage(value) - sizeof(T);
+        return bytes;
+    }
+
 } // namespace acul

@@ -1,5 +1,6 @@
+#include <acul/assert.hpp>
 #include <acul/point.hpp>
-#include <cassert>
+
 
 void test_point()
 {
@@ -11,19 +12,19 @@ void test_point()
     static_assert(acul::is_same_v<decltype(-a), ipoint>);
     static_assert(acul::is_same_v<decltype(a * 2), ipoint>);
     static_assert(acul::is_same_v<decltype(a / 2), ipoint>);
-    assert((a + b == ipoint{16, -4}));
-    assert((a - b == ipoint{8, -8}));
-    assert((-a == ipoint{-12, 6}));
-    assert((a * 2 == ipoint{24, -12}));
-    assert((a / 2 == ipoint{6, -3}));
-    assert((a == ipoint{12, -6}));
+    ACUL_ASSERT((a + b == ipoint{16, -4}));
+    ACUL_ASSERT((a - b == ipoint{8, -8}));
+    ACUL_ASSERT((-a == ipoint{-12, 6}));
+    ACUL_ASSERT((a * 2 == ipoint{24, -12}));
+    ACUL_ASSERT((a / 2 == ipoint{6, -3}));
+    ACUL_ASSERT((a == ipoint{12, -6}));
 
     ipoint value = a;
-    assert(&(value += b) == &value);
-    assert((value == ipoint{16, -4}));
-    assert(&(value -= b) == &value);
-    assert(value == a);
+    ACUL_ASSERT(&(value += b) == &value);
+    ACUL_ASSERT((value == ipoint{16, -4}));
+    ACUL_ASSERT(&(value -= b) == &value);
+    ACUL_ASSERT(value == a);
 
     const acul::fpoint32 dpi{144.f, 192.f};
-    assert((dpi / 96 == acul::fpoint32{1.5f, 2.f}));
+    ACUL_ASSERT((dpi / 96 == acul::fpoint32{1.5f, 2.f}));
 }

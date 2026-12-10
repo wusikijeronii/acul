@@ -18,6 +18,9 @@ namespace acul
     template <typename T, typename Alloc>
     class basic_string
     {
+        template <typename Char, typename A>
+        friend size_t memory_usage_of(memory_usage_tag, const basic_string<Char, A> &);
+
     public:
         using size_type = size_t;
         using self_view = basic_string_view<T>;
@@ -1022,6 +1025,13 @@ namespace acul
         return !(lhs < rhs);
     }
 #endif
+    template <typename T, typename Alloc>
+    size_t memory_usage_of(memory_usage_tag, const basic_string<T, Alloc> &str)
+    {
+        const auto buffer_size =
+            str._salloc.size.alloc_flags == basic_string<T, Alloc>::ALLOC_HEAP ? str.capacity() * sizeof(T) : 0;
+        return sizeof(str) + buffer_size;
+    }
 } // namespace acul
 
 namespace std

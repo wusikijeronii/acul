@@ -542,6 +542,14 @@ namespace acul
         return iterator(_data + index);
     }
 
+    template <typename T, typename Alloc>
+    size_t memory_usage_of(memory_usage_tag, const vector<T, Alloc> &values)
+    {
+        size_t bytes = sizeof(values) + values.capacity() * sizeof(T);
+        if constexpr (has_memory_usage<T>)
+            for (const auto &value : values) bytes += get_memory_usage(value) - sizeof(T);
+        return bytes;
+    }
 } // namespace acul
 
 #endif

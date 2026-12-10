@@ -1,5 +1,4 @@
 #include <acul/isa.hpp>
-#include <cassert>
 
 void test_isa()
 {
@@ -7,6 +6,6 @@ void test_isa()
 #if defined(__x86_64__) || defined(_M_X64)
     (void)supported;
 #else
-    assert(!supported);
+    ACUL_ASSERT(!supported);
 #endif
 }
