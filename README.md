@@ -59,7 +59,7 @@ These are system libraries that must be available at build time:
 ### Bundled submodules
 The following dependencies are included as git submodules and must be checked out when cloning:
 
-- [acbt](https://github.com/wusikijeronii/acbt) - Application Cmake Build Tools
+- [acbt](https://repos.wusikijeronii.me/acbt) - Application Cmake Build Tools
 
 ## Benchmarks
 <details>
