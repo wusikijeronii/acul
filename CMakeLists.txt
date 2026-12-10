@@ -7,7 +7,7 @@ endif()
 project(acul
     VERSION 0.0.1
     LANGUAGES CXX C
-    DESCRIPTION "App3d Core Utils Library")
+    DESCRIPTION "Application Core Utils Library")
 
 if(NOT DEFINED ACBT_LOADED)
     include(cmake/utils.cmake)

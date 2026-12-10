@@ -1,4 +1,4 @@
-# App3D Core Utils Library
+# Application Core Utils Library
 
 **Acul** is the C++ foundation library providing a unified API for containers, memory management, strings, algorithms, concurrency, and other core runtime facilities.
 The library combines custom implementations, standard library facilities, and third-party components behind a consistent public API. It is designed to provide control over performance, memory management, and implementation choices while maintaining a stable and coherent interface.
@@ -59,7 +59,7 @@ These are system libraries that must be available at build time:
 ### Bundled submodules
 The following dependencies are included as git submodules and must be checked out when cloning:
 
-- [acbt](https://repos.wusikijeronii.me/app3d/acbt) - App3D Cmake Build Tools
+- [acbt](https://github.com/wusikijeronii/acbt) - Application Cmake Build Tools
 
 ## Benchmarks
 <details>

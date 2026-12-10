@@ -44,11 +44,11 @@ void test_basic_string()
     ACUL_ASSERT(literal_copy == literal);
 
     // Concatenation must never reuse and mutate spare capacity owned by the const left operand.
-    acul::string base_path = "C:\\Users\\wusik\\Documents\\code\\app3d\\assets";
+    acul::string base_path = "C:\\Users\\wusik\\Documents\\code\\sample\\assets";
     base_path.reserve(128u);
     const acul::string search_path = base_path + "\\*";
-    ACUL_ASSERT(base_path == "C:\\Users\\wusik\\Documents\\code\\app3d\\assets");
-    ACUL_ASSERT(search_path == "C:\\Users\\wusik\\Documents\\code\\app3d\\assets\\*");
+    ACUL_ASSERT(base_path == "C:\\Users\\wusik\\Documents\\code\\sample\\assets");
+    ACUL_ASSERT(search_path == "C:\\Users\\wusik\\Documents\\code\\sample\\assets\\*");
 }
 
 void test_refstring()

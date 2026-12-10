@@ -58,10 +58,10 @@ void test_construct()
     ACUL_ASSERT(http_path.back() == "file.txt");
 
     // External schemes must survive when the URL has no path separator after the host.
-    path https_root("https://app3d.com");
+    path https_root("https://example.com");
     ACUL_ASSERT(https_root.scheme() == "https");
-    ACUL_ASSERT(https_root.front() == "app3d.com");
-    ACUL_ASSERT(https_root.str() == "https://app3d.com");
+    ACUL_ASSERT(https_root.front() == "example.com");
+    ACUL_ASSERT(https_root.str() == "https://example.com");
     path https_query("https://example.com?x=1");
     ACUL_ASSERT(https_query.scheme() == "https");
     ACUL_ASSERT(https_query.str() == "https://example.com?x=1");
