@@ -249,14 +249,9 @@ namespace acul::fs
     /// Atomically replace a file on the same filesystem.
     ACUL_EXPORT op_result replace_file(const string &source, const string &destination);
 
-    /**
-     * @brief Removes an empty directory at the specified path.
-     *
-     * @param path The path of the directory to be removed.
-     * @return Success if the directory was removed, otherwise an error with the
-     * platform-specific error code.
-     */
-    ACUL_EXPORT op_result remove_directory(const char *path);
+    /// Remove an empty directory, or its entire contents when force is true.
+    /// Recursive removal deletes links encountered inside the tree without following them.
+    ACUL_EXPORT op_result remove_directory(const char *path, bool force = false);
 
     ACUL_EXPORT op_result remove_file(const char *path);
     struct file_search_flag_bits

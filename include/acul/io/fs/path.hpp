@@ -50,17 +50,7 @@ namespace acul::fs
         return path + new_extension;
     }
 
-    inline bool get_executable_path(char *buffer, size_t buffer_size) noexcept
-    {
-#ifdef _WIN32
-        if (!GetModuleFileNameA(NULL, buffer, static_cast<DWORD>(buffer_size))) return false;
-#else
-        ssize_t count = readlink("/proc/self/exe", buffer, buffer_size - 1);
-        if (count == -1 || count >= static_cast<ssize_t>(buffer_size - 1)) return false;
-        buffer[count] = '\0'; // Null-terminate
-#endif
-        return true;
-    }
+    ACUL_EXPORT bool get_executable_path(char *buffer, size_t buffer_size) noexcept;
 
     inline bool get_current_path(char *buffer, size_t buffer_size) noexcept
     {
@@ -71,12 +61,7 @@ namespace acul::fs
         return true;
     }
 
-    inline path get_current_path() noexcept
-    {
-        char buffer[PATH_MAX];
-        if (!get_current_path(buffer, PATH_MAX)) return {};
-        return (const char *)buffer;
-    }
+    ACUL_EXPORT path get_current_path() noexcept;
 
     ACUL_EXPORT path get_module_directory() noexcept;
 } // namespace acul::fs

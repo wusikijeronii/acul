@@ -15,6 +15,43 @@ struct FlagBits
 
 using Flags = acul::flags<FlagBits>;
 
+namespace flags_test
+{
+    struct global_flags_scope
+    {
+        enum enum_type : u32 { enabled = 1 };
+    };
+    ACUL_ENUM_FLAGS(global_flags);
+
+    struct view
+    {
+        struct option_flags_scope
+        {
+            enum enum_type : u32 { lines = 1, xray = 2 };
+        };
+        ACUL_DECLARE_ENUM_FLAGS(option_flags);
+        option_flags options;
+    };
+
+    ACUL_REGISTER_ENUM_FLAGS(view::option_flags);
+}
+
+namespace
+{
+    using nested_flags = flags_test::view::option_flags;
+    static_assert(acul::is_same_v<decltype(nested_flags::lines | nested_flags::xray), nested_flags>);
+    static_assert(acul::is_same_v<decltype(nested_flags{} & nested_flags::lines), bool>);
+    static_assert(acul::is_same_v<decltype(~flags_test::global_flags::enabled), flags_test::global_flags>);
+    static_assert(acul::flag_traits<nested_flags>::all_flags == ~u32{0});
+    static_assert([] {
+        flags_test::view view{nested_flags::lines};
+        view.options |= nested_flags::xray;
+        view.options &= ~nested_flags::lines;
+        view.options ^= nested_flags::xray;
+        return view.options == 0;
+    }());
+}
+
 void test_flags()
 {
     // All flags

@@ -3,6 +3,7 @@
 #include <acul/io/fs/file.hpp>
 #include <acul/string/string.hpp>
 #include <acul/utility.hpp>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -262,8 +263,49 @@ namespace acul::fs
                                                                 : make_op_error(ACUL_OP_WRITE_ERROR, errno);
     }
 
-    op_result remove_directory(const char *path)
+    static int clear_directory(int fd)
     {
+        DIR *dir = fdopendir(fd);
+        if (!dir)
+        {
+            const int error = errno;
+            close(fd);
+            return error;
+        }
+        int error = 0;
+        while (!error)
+        {
+            errno = 0;
+            const auto *entry = readdir(dir);
+            if (!entry)
+            {
+                error = errno;
+                break;
+            }
+            const char *name = entry->d_name;
+            if (!strcmp(name, ".") || !strcmp(name, "..")) continue;
+            if (unlinkat(fd, name, 0) == 0) continue;
+            if (errno != EISDIR && errno != EPERM) { error = errno; break; }
+            const int child = openat(fd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            if (child < 0) { error = errno; break; }
+            error = clear_directory(child);
+            if (!error && unlinkat(fd, name, AT_REMOVEDIR) != 0) error = errno;
+        }
+        closedir(dir);
+        return error;
+    }
+
+    op_result remove_directory(const char *path, bool force)
+    {
+        if (force)
+        {
+            string root(path);
+            while (root.size() > 1 && root.back() == '/') root.pop_back();
+            const int fd = open(root.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+            if (fd < 0) return make_op_error(ACUL_OP_DELETE_ERROR, errno);
+            const int error = clear_directory(fd);
+            if (error) return make_op_error(ACUL_OP_DELETE_ERROR, error);
+        }
         return rmdir(path) == 0 ? make_op_success() : make_op_error(ACUL_OP_DELETE_ERROR, errno);
     }
 

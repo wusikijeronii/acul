@@ -264,12 +264,43 @@ namespace acul::fs
                    : make_op_error(ACUL_OP_WRITE_ERROR, GetLastError());
     }
 
-    op_result remove_directory(const char *path)
+    static DWORD remove_directory_tree(const u16string &path)
+    {
+        const auto native = reinterpret_cast<LPCWSTR>(path.c_str());
+        // This also removes a directory junction without enumerating its target.
+        if (RemoveDirectoryW(native)) return ERROR_SUCCESS;
+        DWORD error = GetLastError();
+        if (error != ERROR_DIR_NOT_EMPTY) return error;
+        const DWORD attributes = GetFileAttributesW(native);
+        if (attributes == INVALID_FILE_ATTRIBUTES) return GetLastError();
+        if (attributes & FILE_ATTRIBUTE_REPARSE_POINT) return error;
+        auto prefix = path;
+        if (prefix.back() != u'/' && prefix.back() != u'\\') prefix += u'\\';
+        WIN32_FIND_DATAW entry;
+        const auto pattern = prefix + u'*';
+        const HANDLE search = FindFirstFileW(reinterpret_cast<LPCWSTR>(pattern.c_str()), &entry);
+        if (search == INVALID_HANDLE_VALUE) return GetLastError();
+        error = ERROR_SUCCESS;
+        do
+        {
+            if (!wcscmp(entry.cFileName, L".") || !wcscmp(entry.cFileName, L"..")) continue;
+            const auto child = prefix + reinterpret_cast<const char16_t *>(entry.cFileName);
+            if (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) error = remove_directory_tree(child);
+            else if (!DeleteFileW(reinterpret_cast<LPCWSTR>(child.c_str()))) error = GetLastError();
+        } while (!error && FindNextFileW(search, &entry));
+        if (!error && GetLastError() != ERROR_NO_MORE_FILES) error = GetLastError();
+        FindClose(search);
+        if (error) return error;
+        return RemoveDirectoryW(native) ? ERROR_SUCCESS : GetLastError();
+    }
+
+    op_result remove_directory(const char *path, bool force)
     {
         const u16string wide = utf8_to_utf16(path);
-        return RemoveDirectoryW(reinterpret_cast<LPCWSTR>(wide.c_str()))
-                   ? make_op_success()
-                   : make_op_error(ACUL_OP_DELETE_ERROR, GetLastError());
+        DWORD error = ERROR_SUCCESS;
+        if (force) error = remove_directory_tree(wide);
+        else if (!RemoveDirectoryW(reinterpret_cast<LPCWSTR>(wide.c_str()))) error = GetLastError();
+        return error ? make_op_error(ACUL_OP_DELETE_ERROR, error) : make_op_success();
     }
 
     op_result mapped_file::open(const string &filename)
