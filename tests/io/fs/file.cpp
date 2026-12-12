@@ -14,8 +14,8 @@ void test_file()
     using namespace acul::fs;
     using namespace acul;
 
-    const char *output_dir = acul::getenv("TEST_OUTPUT_DIR");
-    ACUL_ASSERT(output_dir);
+    string output_dir = acul::getenv("TEST_OUTPUT_DIR");
+    ACUL_ASSERT(!output_dir.empty());
 
     path data = path(output_dir);
     const path module_dir = get_module_directory();
