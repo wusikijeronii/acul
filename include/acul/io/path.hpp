@@ -1,9 +1,53 @@
 #pragma once
 #include "../string/string.hpp"
 #include "../vector.hpp"
+#include "detail/constants.hpp"
 
 namespace acul
 {
+    namespace detail
+    {
+        inline size_t filename_offset(const string &path)
+        {
+            size_t pos = path.size();
+            while (pos && !ACUL_IS_PATH_SEPARATOR(path[pos - 1])) --pos;
+            return pos;
+        }
+
+        inline size_t extension_offset(const string &path)
+        {
+            for (size_t i = path.size(); i > 0; --i)
+            {
+                if (ACUL_IS_PATH_SEPARATOR(path[i - 1])) break;
+                if (path[i - 1] != '.') continue;
+                if (i == 1 || ACUL_IS_PATH_SEPARATOR(path[i - 2])) break;
+                if (i == path.size() && path[i - 2] == '.' && (i == 2 || ACUL_IS_PATH_SEPARATOR(path[i - 3])))
+                    break;
+                return i - 1;
+            }
+            return string::npos;
+        }
+    } // namespace detail
+
+    inline string get_filename(const string &path) { return path.substr(detail::filename_offset(path)); }
+
+    inline string get_extension(const string &path)
+    {
+        const auto pos = detail::extension_offset(path);
+        return pos == string::npos ? string{} : path.substr(pos);
+    }
+
+    inline string replace_filename(const string &path, const string &name)
+    {
+        return path.substr(0, detail::filename_offset(path)) + name;
+    }
+
+    inline string replace_extension(const string &path, const string &extension)
+    {
+        const auto pos = detail::extension_offset(path);
+        return (pos == string::npos ? path : path.substr(0, pos)) + extension;
+    }
+
     class path
     {
         enum
@@ -63,7 +107,7 @@ namespace acul
             return result;
         }
 
-        string filename() const { return _nodes.back(); }
+        string filename() const { return _nodes.empty() ? string{} : _nodes.back(); }
 
         bool has_filename() const { return !_nodes.empty(); }
 
@@ -78,37 +122,28 @@ namespace acul
 
         string scheme() const { return _scheme; }
 
-        string extension() const
-        {
-            if (_nodes.empty()) return {};
-            const string &fname = _nodes.back();
-            if (fname.empty()) return {};
+        string extension() const { return _nodes.empty() ? string{} : get_extension(_nodes.back()); }
 
-            size_t pos = fname.rfind('.');
-            if (pos == string::npos || pos == 0) return {};
-            return fname.substr(pos);
+        bool has_extension() const
+        {
+            return !_nodes.empty() && detail::extension_offset(_nodes.back()) != string::npos;
         }
 
-        bool has_extension() const { return !extension().empty(); }
-
-        inline path replace_extension(const string &new_extension) const
+        path replace_extension(const string &new_extension) const
         {
+            if (_nodes.empty()) return *this;
             path result = *this;
             result._path.clear();
-            result._nodes.back() = stem() + new_extension;
+            result._nodes.back() = acul::replace_extension(_nodes.back(), new_extension);
             return result;
         }
 
         string stem() const
         {
             if (_nodes.empty()) return {};
-
-            const string &fname = _nodes.back();
-            if (fname.empty()) return {};
-
-            size_t pos = fname.rfind('.');
-            if (pos == string::npos || pos == 0) return fname;
-            return fname.substr(0, pos);
+            const auto &name = _nodes.back();
+            const auto pos = detail::extension_offset(name);
+            return pos == string::npos ? name : name.substr(0, pos);
         }
 
         bool operator==(const path &other) const { return str() == other.str(); }

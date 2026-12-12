@@ -2,7 +2,7 @@
 
 #include "../array.hpp"
 #include "../fwd/sstream.hpp"
-#include "../io/ostream.hpp"
+#include "../io/stream/ostream.hpp"
 #include "string.hpp"
 #include "string_view.hpp"
 #include "utils.hpp"

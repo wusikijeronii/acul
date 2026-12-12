@@ -1,5 +1,5 @@
 #include <acul/assert.hpp>
-#include <acul/io/fs/path.hpp>
+#include <acul/io/fs/file.hpp>
 
 void test_path_iterators()
 {
@@ -104,39 +104,47 @@ void test_path_helpers()
 {
     using namespace acul;
 
+    ACUL_ASSERT(get_extension(".gitignore").empty());
+    ACUL_ASSERT(get_extension("dir.name/..").empty());
+    ACUL_ASSERT(get_extension(".config.json") == path(".config.json").extension());
+    ACUL_ASSERT(replace_extension("dir/.config", ".txt") == "dir/.config.txt");
+    ACUL_ASSERT(get_filename("one/two\\three") == "three");
+    ACUL_ASSERT(replace_filename("one/two\\three", "four") == "one/two\\four");
+    ACUL_ASSERT(path().filename().empty());
+
     // get_extension
-    string ext = fs::get_extension("file.txt");
+    string ext = get_extension("file.txt");
     ACUL_ASSERT(ext == ".txt");
 
-    string no_ext = fs::get_extension("/folder/file");
+    string no_ext = get_extension("/folder/file");
     ACUL_ASSERT(no_ext.empty());
 
     // get_filename
-    string fname = fs::get_filename("/folder/file.txt");
+    string fname = get_filename("/folder/file.txt");
     ACUL_ASSERT(fname == "file.txt");
 
-    string no_folder_fname = fs::get_filename("file.txt");
+    string no_folder_fname = get_filename("file.txt");
     ACUL_ASSERT(no_folder_fname == "file.txt");
 
     // replace_filename
-    string replaced = fs::replace_filename("/folder/file.txt", "newfile.md");
+    string replaced = replace_filename("/folder/file.txt", "newfile.md");
     ACUL_ASSERT(replaced.find("newfile.md") != string::npos);
-    ACUL_ASSERT(fs::get_filename(replaced) == "newfile.md");
+    ACUL_ASSERT(get_filename(replaced) == "newfile.md");
 
     // replace_filename with Windows separator
-    string replaced_win = fs::replace_filename("C:\\folder\\file.txt", "newfile.md");
+    string replaced_win = replace_filename("C:\\folder\\file.txt", "newfile.md");
     ACUL_ASSERT(replaced_win.find("newfile.md") != string::npos);
-    ACUL_ASSERT(fs::get_filename(replaced_win) == "newfile.md");
+    ACUL_ASSERT(get_filename(replaced_win) == "newfile.md");
 
     // replace_extension
-    string changed_ext = fs::replace_extension("/folder/file.txt", ".md");
-    ACUL_ASSERT(fs::get_extension(changed_ext) == ".md");
+    string changed_ext = replace_extension("/folder/file.txt", ".md");
+    ACUL_ASSERT(get_extension(changed_ext) == ".md");
 
-    string append_ext = fs::replace_extension("/folder/file", ".md");
-    ACUL_ASSERT(fs::get_extension(append_ext) == ".md");
+    string append_ext = replace_extension("/folder/file", ".md");
+    ACUL_ASSERT(get_extension(append_ext) == ".md");
 
-    // get_current_path
-    ACUL_ASSERT(!fs::get_current_path().empty());
+    // get_executable_directory
+    ACUL_ASSERT(!fs::get_executable_directory().empty());
 }
 
 void test_path()

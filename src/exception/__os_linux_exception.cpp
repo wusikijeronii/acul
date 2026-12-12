@@ -2,7 +2,7 @@
 #include <acul/exception/exception.hpp>
 #include <acul/exception/utils.hpp>
 #include <acul/hash/hashmap.hpp>
-#include <acul/io/fs/path.hpp>
+#include <acul/io/fs/file.hpp>
 #include <acul/io/path.hpp>
 #include <acul/string/sstream.hpp>
 #include "elf_read.hpp"
@@ -126,7 +126,7 @@ namespace acul
                         out << " in " << get_symbol_name_from_elf(elf, ip_local_va);
                     }
                 }
-                if (module_it != main_module_it) out << " at " << fs::get_filename(module_it->path).c_str();
+                if (module_it != main_module_it) out << " at " << get_filename(module_it->path).c_str();
             }
             else out << " at " << "<unknown>";
             out << '\n';

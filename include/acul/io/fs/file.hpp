@@ -7,12 +7,14 @@
 #include "../../op_result.hpp"
 #include "../../string/utils.hpp"
 #include "../../vector.hpp"
+#include "../path.hpp"
+#include "cstdio.hpp"
 
 #ifdef _WIN32
     #include <windows.h>
 #else
-    #include <cstring>
     #include <fcntl.h>
+    #include <string.h>
     #include <sys/mman.h>
     #include <sys/stat.h>
     #include <sys/types.h>
@@ -140,45 +142,24 @@ namespace acul::fs
      */
     ACUL_EXPORT size_t read_binary_fd(const string &filename, FILE *&fd);
 
-    /**
-     * @brief Seeks to a specific offset in a file.
-     *
-     * This function is a thin wrapper around the platform-specific fseek
-     * functions. It takes a file descriptor, an offset in bytes, and an
-     * origin (one of SEEK_SET, SEEK_CUR, or SEEK_END) and moves the file
-     * pointer accordingly.
-     *
-     * @param fd Valid file descriptor.
-     * @param offset Offset in bytes to move the file pointer to.
-     * @param origin One of SEEK_SET, SEEK_CUR, or SEEK_END.
-     * @return 0 on success, -1 on error.
-     */
-    inline int fseek(FILE *fd, u64 offset, int origin)
+    ACUL_EXPORT bool get_executable_path(char *buffer, size_t buffer_size) noexcept;
+
+    inline bool get_executable_directory(char *buffer, size_t buffer_size) noexcept
     {
-        ACUL_ASSERT(fd && "Invalid file descriptor");
-#ifdef _WIN32
-        return _fseeki64(fd, static_cast<long long>(offset), origin);
-#else
-        return fseeko(fd, static_cast<off_t>(offset), origin);
-#endif
+        if (!get_executable_path(buffer, buffer_size)) return false;
+        size_t len = strnlen(buffer, buffer_size);
+        size_t pos = find_last_of(buffer, len, ACUL_PATH_SEPARATOR);
+        if (pos != string::npos) buffer[pos] = '\0';
+        return true;
     }
 
-    /**
-     * @brief Retrieves the current position of the file pointer.
-     *
-     * @param fd Valid file descriptor.
-     * @return The current offset of the file pointer in bytes.
-     */
+    ACUL_EXPORT path get_executable_directory() noexcept;
 
-    inline i64 ftell(FILE *fd)
-    {
-        ACUL_ASSERT(fd && "Invalid file descriptor");
-#ifdef _WIN32
-        return static_cast<i64>(_ftelli64(fd));
-#else
-        return static_cast<i64>(ftello(fd));
-#endif
-    }
+    ACUL_EXPORT path get_module_directory() noexcept;
+
+    /// Reads the entire file without encoding or line-ending conversion. Empty files are valid.
+    ACUL_EXPORT bool read_text(const string &filename, string &text);
+    ACUL_EXPORT bool write_text(const string &filename, string_view text);
 
     /**
      * @brief Reads a file as binary buffer

@@ -3,9 +3,9 @@
 #include <oneapi/tbb/concurrent_queue.h>
 #include "assert.hpp"
 #include "hash/hashmap.hpp"
-#include "io/iostream.hpp"
-#include "io/ofstream.hpp"
-#include "io/ostream.hpp"
+#include "io/stream/iostream.hpp"
+#include "io/stream/ofstream.hpp"
+#include "io/stream/ostream.hpp"
 #include "io/path.hpp"
 #include "string/sstream.hpp"
 #include "task.hpp"

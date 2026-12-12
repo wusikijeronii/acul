@@ -1,4 +1,4 @@
-#include <acul/io/ofstream.hpp>
+#include <acul/io/stream/ofstream.hpp>
 #include <acul/io/fs/file.hpp>
 #include <acul/log.hpp>
 #include <acul/task.hpp>

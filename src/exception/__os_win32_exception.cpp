@@ -1,9 +1,7 @@
-#include <acul/io/ifstream.hpp>
-#include <acul/io/ofstream.hpp>
-#include <acul/iterator.hpp>
 #include <acul/algorithm.hpp>
 #include <acul/exception/exception.hpp>
 #include <acul/hash/hashmap.hpp>
+#include <acul/io/fs/file.hpp>
 #include <acul/map.hpp>
 #include <acul/string/sstream.hpp>
 #include <acul/string/utils.hpp>
@@ -242,28 +240,35 @@ namespace acul
                                                  DWORD64 module_base, string &module_name)
     {
         auto it = hmodule_symbol_map.find(module_base);
-        if (it == hmodule_symbol_map.end())
+        if (it != hmodule_symbol_map.end())
         {
-            {
-                char module_name_tmp[MAX_PATH];
-                if (!GetModuleFileNameExA(hProcess, (HMODULE)module_base, module_name_tmp, MAX_PATH))
-                    return hmodule_symbol_map.end();
-                module_name = (const char *)module_name_tmp;
-            }
-            acul::ifstream fd(module_name.c_str(), acul::ios::binary);
-            if (!fd) return hmodule_symbol_map.end();
-            else
-            {
-                auto file_data = vector<char>((acul::istreambuf_iterator<char>(fd)), acul::istreambuf_iterator<char>());
-                fd.close();
-                auto [inserted_it, inserted] =
-                    hmodule_symbol_map.emplace(module_base, pair{module_name, map<DWORD64, symbol_info>()});
-                analyze_coff_symbols(file_data, module_base, inserted_it->second.second);
-                return inserted_it;
-            }
+            module_name = it->second.first;
+            return it;
         }
-        else module_name = it->second.first;
-        return it;
+
+        vector<wchar_t> filename(MAX_PATH);
+        for (;;)
+        {
+            const auto capacity = static_cast<DWORD>(filename.size());
+            const DWORD length = GetModuleFileNameExW(hProcess, reinterpret_cast<HMODULE>(module_base),
+                                                      filename.data(), capacity);
+            if (!length) return hmodule_symbol_map.end();
+            if (length < capacity)
+            {
+                module_name = utf16_to_utf8(u16string(reinterpret_cast<const c16 *>(filename.data()), length));
+                break;
+            }
+            constexpr DWORD max_capacity = 32768;
+            if (capacity == max_capacity) return hmodule_symbol_map.end();
+            filename.resize(acul::min(capacity * 2, max_capacity));
+        }
+
+        vector<char> file_data;
+        if (!fs::read_binary(module_name, file_data) || file_data.size() < sizeof(IMAGE_DOS_HEADER))
+            return hmodule_symbol_map.end();
+        auto entry = hmodule_symbol_map.emplace(module_base, pair{module_name, map<DWORD64, symbol_info>()}).first;
+        analyze_coff_symbols(file_data, module_base, entry->second.second);
+        return entry;
     }
 
     typedef NTSTATUS(NTAPI *NtQueryInformationProcess_t)(HANDLE, PROCESS_INFORMATION_CLASS, PVOID, ULONG, PULONG);

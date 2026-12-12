@@ -1,4 +1,4 @@
-#include <acul/io/fs/path.hpp>
+#include <acul/io/fs/file.hpp>
 #include <acul/string/utils.hpp>
 
 namespace acul::fs
@@ -47,7 +47,7 @@ namespace acul::fs
         return true;
     }
 
-    path get_current_path() noexcept
+    path get_executable_directory() noexcept
     try
     {
 #ifdef _WIN32

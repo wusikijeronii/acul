@@ -11,6 +11,19 @@
 
 #define FILE_READ_STREAM_CHUNK_SIZE 4096
 
+#ifdef _WIN32
+namespace acul
+{
+    FILE *fopen(const char *filename, const char *mode)
+    {
+        const auto wide_path = utf8_to_utf16(filename);
+        const auto wide_mode = utf8_to_utf16(mode);
+        return _wfopen(reinterpret_cast<const wchar_t *>(wide_path.c_str()),
+                       reinterpret_cast<const wchar_t *>(wide_mode.c_str()));
+    }
+} // namespace acul
+#endif
+
 namespace acul::fs
 {
     struct file_iterator::traversal
@@ -87,21 +100,16 @@ namespace acul::fs
 
     size_t read_binary_fd(const string &filename, FILE *&fd)
     {
-#ifdef _WIN32
-        const u16string wide = utf8_to_utf16(filename);
-        fd = _wfopen(reinterpret_cast<LPCWSTR>(wide.c_str()), L"rb");
-#else
-        fd = fopen(filename.c_str(), "rb");
-#endif
+        fd = acul::fopen(filename.c_str(), "rb");
         if (!fd) return 0;
-        if (fs::fseek(fd, 0, SEEK_END) != 0)
+        if (acul::fseek(fd, 0, SEEK_END) != 0)
         {
             fclose(fd);
             fd = nullptr;
             return 0;
         }
-        const i64 file_size = fs::ftell(fd);
-        if (file_size < 0 || fs::fseek(fd, 0, SEEK_SET) != 0)
+        const i64 file_size = acul::ftell(fd);
+        if (file_size < 0 || acul::fseek(fd, 0, SEEK_SET) != 0)
         {
             fclose(fd);
             fd = nullptr;
@@ -110,29 +118,36 @@ namespace acul::fs
         return static_cast<size_t>(file_size);
     }
 
-    bool read_binary(const string &filename, vector<char> &buffer)
+    template <class Buffer> static bool read_file(const string &filename, Buffer &buffer)
     {
         FILE *fd;
-        size_t file_size = read_binary_fd(filename, fd);
-        if (file_size == 0)
+        const size_t size = read_binary_fd(filename, fd);
+        if (!fd) return false;
+        try
         {
-            if (fd) fclose(fd);
-            return false;
+            buffer.resize(size);
         }
-
-        buffer.resize(file_size);
-        if (fread(buffer.data(), 1, file_size, fd) != file_size)
+        catch (...)
         {
             fclose(fd);
-            return false;
+            throw;
         }
-        fclose(fd);
-        return true;
+        const bool ok = buffer.size() == size && (!size || fread(buffer.data(), 1, size, fd) == size);
+        return fclose(fd) == 0 && ok;
+    }
+
+    bool read_binary(const string &filename, vector<char> &buffer) { return read_file(filename, buffer); }
+
+    bool read_text(const string &filename, string &text) { return read_file(filename, text); }
+
+    bool write_text(const string &filename, string_view text)
+    {
+        return write_binary(filename, text.data(), text.size());
     }
 
     bool read_virtual(const string &filename, vector<char> &buffer)
     {
-        FILE *file = fopen(filename.c_str(), "rb");
+        FILE *file = acul::fopen(filename.c_str(), "rb");
         if (!file) return false;
 
         char chunk[FILE_READ_STREAM_CHUNK_SIZE];
@@ -159,14 +174,9 @@ namespace acul::fs
 
     bool write_binary(const string &filename, const char *buffer, size_t size)
     {
-#ifdef _WIN32
-        const u16string wide = utf8_to_utf16(filename);
-        FILE *file = _wfopen(reinterpret_cast<LPCWSTR>(wide.c_str()), L"wb");
-#else
-        FILE *file = fopen(filename.c_str(), "wb");
-#endif
+        FILE *file = acul::fopen(filename.c_str(), "wb");
         if (!file) return false;
-        const bool written = fwrite(buffer, 1, size, file) == size && fflush(file) == 0;
+        const bool written = (!size || fwrite(buffer, 1, size, file) == size) && fflush(file) == 0;
         return fclose(file) == 0 && written;
     }
 

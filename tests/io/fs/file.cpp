@@ -2,7 +2,6 @@
 #include <acul/environment.hpp>
 #include <acul/functional/unique_function.hpp>
 #include <acul/io/fs/file.hpp>
-#include <acul/io/fs/path.hpp>
 #include <acul/io/path.hpp>
 #include <acul/string/string_view_pool.hpp>
 #include <acul/string/utils.hpp>
@@ -20,6 +19,21 @@ void test_file()
     path data = path(output_dir);
     const path module_dir = get_module_directory();
     ACUL_ASSERT(!module_dir.empty() && is_directory(module_dir.str().c_str()));
+
+    const auto text_path = (data / "utf8-\xd1\x82\xd0\xb5\xd1\x81\xd1\x82.txt").str();
+    const string contents("one\r\n\0two", 9);
+    string restored;
+    ACUL_ASSERT(write_text(text_path, contents));
+    ACUL_ASSERT(read_text(text_path, restored) && restored == contents);
+    auto *fd = acul::fopen(text_path.c_str(), "rb");
+    ACUL_ASSERT(fd && acul::fseek(fd, -3, SEEK_END) == 0 && acul::ftell(fd) == 6);
+    ACUL_ASSERT(acul::fclose(fd) == 0);
+    ACUL_ASSERT(write_text(text_path, {}));
+    ACUL_ASSERT(read_text(text_path, restored) && restored.empty());
+    vector<char> empty_bytes(1);
+    ACUL_ASSERT(read_binary(text_path, empty_bytes) && empty_bytes.empty());
+    ACUL_ASSERT(remove_file(text_path.c_str()).success());
+    ACUL_ASSERT(!read_text(text_path, restored));
 
     // --- file lock
     auto lock_filename = data / "application.lock";
