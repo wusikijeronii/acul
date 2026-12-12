@@ -9,22 +9,9 @@ namespace acul
 {
     namespace detail
     {
-        template <class, class, class = void>
-        struct has_accept_owner : false_type
+        template <class T, class SP> inline void accept_owner(T *p, const SP &sp) noexcept
         {
-        };
-
-        template <class T, class SP>
-        struct has_accept_owner<T, SP,
-                                decltype((void)declval<T *>()->_internal_accept_owner(declval<const SP &>()), void())>
-            : true_type
-        {
-        };
-
-        template <class T, class SP>
-        inline void accept_owner(T *p, const SP &sp)
-        {
-            if constexpr (has_accept_owner<T, SP>::value) p->_internal_accept_owner(sp);
+            if constexpr (requires { p->_internal_accept_owner(sp); }) p->_internal_accept_owner(sp);
         }
 
         struct local_count_traits
@@ -38,11 +25,6 @@ namespace acul
                 if (!n) return false;
                 ++n;
                 return true;
-            }
-            template <class T, class SP>
-            static void bind_owner(T *p, const SP &sp)
-            {
-                detail::accept_owner(p, sp);
             }
         };
 
@@ -60,14 +42,9 @@ namespace acul
                         return true;
                 return false;
             }
-            template <class T, class SP>
-            static void bind_owner(T *, const SP &) noexcept
-            {
-            }
         };
 
-        template <class Traits>
-        struct mem_control_block
+        template <class Traits> struct mem_control_block
         {
             using traits = Traits;
             typename Traits::counter owners{1};
@@ -83,11 +60,9 @@ namespace acul
             size_t decrement_weak() { return Traits::drop(observers); }
         };
 
-        template <typename T, typename Alloc, class Block>
-        class weak_ptr_base;
+        template <typename T, typename Alloc, class Block> class weak_ptr_base;
 
-        template <typename T, typename Alloc, class Block>
-        class shared_ptr_base
+        template <typename T, typename Alloc, class Block> class shared_ptr_base
         {
         public:
             using value_type = remove_extent_t<T>;
@@ -115,19 +90,16 @@ namespace acul
             template <class Mode, typename U, typename... Args>
             friend shared_ptr_base<U, mem_allocator<U>, Mode> make_shared_impl(Args &&...args);
 
-            template <typename U, typename Au, class>
-            friend class shared_ptr_base;
+            template <typename U, typename Au, class> friend class shared_ptr_base;
 
-            template <typename U, typename Au, class>
-            friend class weak_ptr_base;
+            template <typename U, typename Au, class> friend class weak_ptr_base;
 
         public:
             shared_ptr_base() : _ctrl(nullptr), _data(nullptr) {}
 
             shared_ptr_base(nullptr_t) : _ctrl(nullptr), _data(nullptr) {}
 
-            template <typename U = T, acul::enable_if_t<is_array_v<U>, int> = 0>
-            explicit shared_ptr_base(size_t size)
+            template <typename U = T, acul::enable_if_t<is_array_v<U>, int> = 0> explicit shared_ptr_base(size_t size)
             {
                 static_assert(is_trivially_constructible_v<value_type>,
                               "Only trivially constructible arrays supported");
@@ -157,7 +129,7 @@ namespace acul
                     allocator::destroy(object);
                     allocator::deallocate(static_cast<pointer>(base), 1);
                 };
-                Block::traits::bind_owner(ptr, *this);
+                detail::accept_owner(ptr, *this);
             }
 
             shared_ptr_base(const shared_ptr_base &other) noexcept : _ctrl(other._ctrl), _data(other._data)
@@ -237,17 +209,9 @@ namespace acul
                 _data = nullptr;
             }
 
-            template <typename U = T>
-            acul::enable_if_t<!acul::is_void_v<T>, U> &operator*()
-            {
-                return *_data;
-            }
+            template <typename U = T> acul::enable_if_t<!acul::is_void_v<T>, U> &operator*() { return *_data; }
 
-            template <typename U = T>
-            acul::enable_if_t<!acul::is_void_v<T>, U> &operator*() const
-            {
-                return *_data;
-            }
+            template <typename U = T> acul::enable_if_t<!acul::is_void_v<T>, U> &operator*() const { return *_data; }
 
             pointer operator->() noexcept { return _data; }
             pointer operator->() const noexcept { return _data; }
@@ -275,19 +239,17 @@ namespace acul
             if constexpr (!is_trivially_constructible_v<T> || has_args<Args...>())
                 mem_allocator<T>::construct(result._data, acul::forward<Args>(args)...);
             result._ctrl->dispose = [](Block *ctrl) { mem_allocator<T>::destroy(static_cast<T *>(ctrl->allocation)); };
-            Block::traits::bind_owner(result._data, result);
+            detail::accept_owner(result._data, result);
             return result;
         }
 
-        template <typename T, typename Alloc, class Block>
-        class weak_ptr_base
+        template <typename T, typename Alloc, class Block> class weak_ptr_base
         {
             Block *_ctrl;
             T *_data;
             using block_allocator = typename Alloc::template rebind<byte>::other;
 
-            template <typename U, typename Au, class>
-            friend class shared_ptr_base;
+            template <typename U, typename Au, class> friend class shared_ptr_base;
 
             void release() noexcept
             {
@@ -298,7 +260,18 @@ namespace acul
         public:
             weak_ptr_base() : _ctrl(nullptr), _data(nullptr) {}
 
-            weak_ptr_base(const shared_ptr_base<T, mem_allocator<T>, Block> &ptr) : _ctrl(ptr._ctrl), _data(ptr._data)
+            template <typename U, typename Au>
+                requires is_convertible_v<U *, T *>
+            weak_ptr_base(const shared_ptr_base<U, Au, Block> &ptr) noexcept : _ctrl(ptr._ctrl), _data(ptr._data)
+            {
+                if (_ctrl) _ctrl->increment_weak();
+            }
+
+            template <typename, typename, class> friend class weak_ptr_base;
+
+            template <typename U, typename Au>
+                requires is_same_v<T, const U>
+            weak_ptr_base(const weak_ptr_base<U, Au, Block> &other) noexcept : _ctrl(other._ctrl), _data(other._data)
             {
                 if (_ctrl) _ctrl->increment_weak();
             }
@@ -322,9 +295,9 @@ namespace acul
 
             ~weak_ptr_base() { release(); }
 
-            shared_ptr_base<T, mem_allocator<T>, Block> lock() const
+            auto lock() const noexcept
             {
-                return shared_ptr_base<T, mem_allocator<T>, Block>(*this);
+                return shared_ptr_base<T, typename Alloc::template rebind<T>::other, Block>(*this);
             }
 
             bool expired() const { return !_ctrl || _ctrl->strong_count() == 0; }
@@ -332,6 +305,42 @@ namespace acul
 
         template <bool Atomic>
         using shared_control_block = mem_control_block<conditional_t<Atomic, atomic_count_traits, local_count_traits>>;
+
+        template <class T, class Alloc, class Block>
+        using rebind_shared_ptr = shared_ptr_base<T, typename Alloc::template rebind<T>::other, Block>;
+
+        template <class T, class Alloc, class Block> class enable_shared_from_this_base
+        {
+            using weak_type = weak_ptr_base<T, typename Alloc::template rebind<byte>::other, Block>;
+            mutable weak_type _weak_this;
+
+            template <class U, class Au>
+            void _internal_accept_owner(const shared_ptr_base<U, Au, Block> &owner) const noexcept
+            {
+                if (_weak_this.expired()) _weak_this = owner;
+            }
+
+            template <class P, class SP> friend void accept_owner(P *, const SP &) noexcept;
+
+        protected:
+            enable_shared_from_this_base() noexcept = default;
+            // Each object keeps its own association with its control block.
+            enable_shared_from_this_base(const enable_shared_from_this_base &) noexcept {}
+            enable_shared_from_this_base &operator=(const enable_shared_from_this_base &) noexcept { return *this; }
+            ~enable_shared_from_this_base() = default;
+
+        public:
+            shared_ptr_base<T, Alloc, Block> shared_from_this() noexcept { return _weak_this.lock(); }
+
+            auto shared_from_this() const noexcept { return rebind_shared_ptr<const T, Alloc, Block>(_weak_this); }
+
+            weak_type weak_from_this() noexcept { return _weak_this; }
+
+            auto weak_from_this() const noexcept
+            {
+                return weak_ptr_base<const T, typename Alloc::template rebind<byte>::other, Block>(_weak_this);
+            }
+        };
     } // namespace detail
 
     template <typename T, typename Alloc = mem_allocator<T>, bool Atomic = false>
@@ -340,81 +349,55 @@ namespace acul
     template <typename T, typename Alloc = mem_allocator<byte>, bool Atomic = false>
     using weak_ptr = detail::weak_ptr_base<T, Alloc, detail::shared_control_block<Atomic>>;
 
+    template <typename T, typename Alloc = mem_allocator<T>> using atomic_shared_ptr = shared_ptr<T, Alloc, true>;
+
+    template <typename T> using atomic_weak_ptr = weak_ptr<T, mem_allocator<byte>, true>;
+
+    template <typename T, typename Alloc = mem_allocator<T>, bool Atomic = false>
+    using enable_shared_from_this =
+        detail::enable_shared_from_this_base<T, Alloc, detail::shared_control_block<Atomic>>;
+
     template <typename T, typename Alloc = mem_allocator<T>>
-    using atomic_shared_ptr = shared_ptr<T, Alloc, true>;
+    using enable_atomic_shared_from_this = enable_shared_from_this<T, Alloc, true>;
 
-    template <typename T>
-    using atomic_weak_ptr = weak_ptr<T, mem_allocator<byte>, true>;
-
-    template <typename T, typename... Args>
-    shared_ptr<T> make_shared(Args &&...args)
+    template <typename T, typename... Args> shared_ptr<T> make_shared(Args &&...args)
     {
         return detail::make_shared_impl<detail::shared_control_block<false>, T>(acul::forward<Args>(args)...);
     }
 
-    template <typename T, typename... Args>
-    atomic_shared_ptr<T> make_atomic_shared(Args &&...args)
+    template <typename T, typename... Args> atomic_shared_ptr<T> make_atomic_shared(Args &&...args)
     {
         return detail::make_shared_impl<detail::shared_control_block<true>, T>(acul::forward<Args>(args)...);
     }
 
-    template <class To, class From>
-    inline shared_ptr<To> dynamic_pointer_cast(const shared_ptr<From> &from) noexcept
+    template <class To, class From, class Alloc, class Block>
+    inline auto dynamic_pointer_cast(const detail::shared_ptr_base<From, Alloc, Block> &from) noexcept
     {
-        typedef typename shared_ptr<To>::pointer pointer;
-        typedef typename shared_ptr<To>::allocator allocator;
-        pointer ptr = dynamic_cast<pointer>(from.get());
-        return ptr ? shared_ptr<To, allocator>(from, ptr) : shared_ptr<To, allocator>();
+        using result = detail::rebind_shared_ptr<To, Alloc, Block>;
+        auto *ptr = dynamic_cast<typename result::pointer>(from.get());
+        return ptr ? result(from, ptr) : result{};
     }
 
-    template <typename To, typename From>
-    inline shared_ptr<To> static_pointer_cast(const shared_ptr<From> &from)
+    template <class To, class From, class Alloc, class Block>
+    inline auto static_pointer_cast(const detail::shared_ptr_base<From, Alloc, Block> &from) noexcept
     {
-        typedef typename shared_ptr<To>::pointer pointer;
-        typedef typename shared_ptr<To>::allocator allocator;
-        return shared_ptr<To, allocator>(from, static_cast<pointer>(from.get()));
+        using result = detail::rebind_shared_ptr<To, Alloc, Block>;
+        return result(from, static_cast<typename result::pointer>(from.get()));
     }
 
-    template <typename To, typename From>
-    inline shared_ptr<To> reinterpret_pointer_cast(const shared_ptr<From> &from) noexcept
+    template <class To, class From, class Alloc, class Block>
+    inline auto reinterpret_pointer_cast(const detail::shared_ptr_base<From, Alloc, Block> &from) noexcept
     {
-        using pointer = typename shared_ptr<To>::pointer;
-        return shared_ptr<To>(from, reinterpret_cast<pointer>(from.get()));
+        using result = detail::rebind_shared_ptr<To, Alloc, Block>;
+        return result(from, reinterpret_cast<typename result::pointer>(from.get()));
     }
 
-    template <typename T, typename Alloc = mem_allocator<T>>
-    class enable_shared_from_this
+    template <class To, class From, class Alloc, class Block>
+    inline auto const_pointer_cast(const detail::shared_ptr_base<From, Alloc, Block> &from) noexcept
     {
-    protected:
-        enable_shared_from_this() noexcept = default;
-        enable_shared_from_this(const enable_shared_from_this &) noexcept = default;
-        enable_shared_from_this &operator=(const enable_shared_from_this &) noexcept = default;
-        ~enable_shared_from_this() = default;
-
-    public:
-        shared_ptr<T, Alloc> shared_from_this() { return shared_ptr<T>(_weak_this); }
-
-        shared_ptr<T, Alloc> shared_from_this() const { return shared_ptr<const T>(_weak_this); }
-
-        weak_ptr<T, Alloc> weak_from_this() noexcept { return _weak_this; }
-
-        weak_ptr<T, Alloc> weak_from_this() const noexcept { return _weak_this; }
-
-    private:
-        mutable weak_ptr<T, Alloc> _weak_this;
-
-        template <typename U>
-        void _internal_accept_owner(const shared_ptr<U> &shared_ptr) const noexcept
-        {
-            if (_weak_this.expired()) _weak_this = static_pointer_cast<T>(shared_ptr);
-        }
-
-        template <typename U, typename Au, class Block>
-        friend class detail::shared_ptr_base;
-
-        template <class P, class Sp>
-        friend void detail::accept_owner(P *, const Sp &);
-    };
+        using result = detail::rebind_shared_ptr<To, Alloc, Block>;
+        return result(from, const_cast<typename result::pointer>(from.get()));
+    }
 
     // Reports reachable memory per owner. Shared allocations may be counted by multiple owners.
     template <typename T, typename Alloc, typename Block>

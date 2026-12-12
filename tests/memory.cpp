@@ -161,6 +161,49 @@ void test_alloc_array_release()
     acul::release(arr);
 }
 
+template <bool Atomic> static void test_shared_from_this()
+{
+    struct base
+    {
+        virtual ~base() = default;
+    };
+    struct other : base {};
+    struct owner : base, acul::conditional_t<Atomic, acul::enable_atomic_shared_from_this<owner>,
+                                             acul::enable_shared_from_this<owner>>
+    {
+    };
+    using pointer = acul::conditional_t<Atomic, acul::atomic_shared_ptr<owner>, acul::shared_ptr<owner>>;
+    using observer = acul::conditional_t<Atomic, acul::atomic_weak_ptr<owner>, acul::weak_ptr<owner>>;
+    auto ptr = [] {
+        if constexpr (Atomic) return acul::make_atomic_shared<owner>();
+        else return acul::make_shared<owner>();
+    }();
+    static_assert(acul::is_same_v<decltype(ptr->shared_from_this()), pointer>);
+    static_assert(acul::is_same_v<decltype(ptr->weak_from_this()), observer>);
+    auto weak = ptr->weak_from_this();
+    ACUL_ASSERT(ptr->shared_from_this().get() == ptr.get());
+    ACUL_ASSERT(weak.lock().get() == ptr.get());
+    {
+        const owner &ref = *ptr;
+        ACUL_ASSERT(ref.weak_from_this().lock().get() == ptr.get());
+        auto writable = acul::const_pointer_cast<owner>(ref.shared_from_this());
+        auto up = acul::static_pointer_cast<base>(ptr);
+        auto down = acul::dynamic_pointer_cast<owner>(up);
+        auto bytes = acul::reinterpret_pointer_cast<char>(ptr);
+        static_assert(acul::is_same_v<decltype(down), pointer>);
+        ACUL_ASSERT(writable == ptr && down == ptr && bytes.get() == reinterpret_cast<char *>(ptr.get()));
+        ACUL_ASSERT(!acul::dynamic_pointer_cast<other>(up));
+        ACUL_ASSERT(ptr.use_count() == 5);
+    }
+    owner copy = *ptr;
+    ACUL_ASSERT(!copy.shared_from_this());
+    pointer raw(acul::alloc<owner>());
+    *raw = *ptr;
+    ACUL_ASSERT(raw->shared_from_this() == raw);
+    ptr.reset();
+    ACUL_ASSERT(weak.expired() && !weak.lock());
+}
+
 static void test_atomic_ownership()
 {
     struct Owner
@@ -196,6 +239,8 @@ static void test_atomic_ownership()
 
 void test_memory()
 {
+    test_shared_from_this<false>();
+    test_shared_from_this<true>();
     test_atomic_ownership();
     bool destroyed = false;
     auto owner = acul::make_shared<AliasedDummy>(destroyed);
