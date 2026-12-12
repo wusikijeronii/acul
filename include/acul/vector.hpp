@@ -22,7 +22,7 @@ namespace acul
 
         using iterator = pointer_iterator<pointer>;
         using const_iterator = pointer_iterator<const_pointer>;
-        using reverse_iterator = reverse_iterator<iterator>;
+        using reverse_iterator = class acul::reverse_iterator<iterator>;
         using const_reverse_iterator = const acul::reverse_iterator<iterator>;
 
         vector() noexcept : _size(0), _capacity(0), _data(nullptr) {}

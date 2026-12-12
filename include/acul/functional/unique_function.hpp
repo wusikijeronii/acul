@@ -84,7 +84,7 @@ namespace acul
             using Fn = decay_t<F>;
             reset();
 
-            if constexpr (is_pointer_v<Fn> && is_function_v<remove_pointer_t<Fn>>)
+            if constexpr (is_pointer_v<remove_reference_t<F>> && is_function_v<remove_pointer_t<Fn>>)
                 if (!f) return;
 
             if constexpr (sizeof(Fn) <= S && alignof(Fn) <= storage_align)

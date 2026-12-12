@@ -1,3 +1,4 @@
+#include <stdarg.h>
 #include <acul/assert.hpp>
 #include <acul/string/utils.hpp>
 #include <acul/type_traits.hpp>

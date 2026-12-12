@@ -1,5 +1,6 @@
 #pragma once
 
+#include <acul/compile_attributes.h>
 #include "../scalars.hpp"
 
 namespace acul::detail
@@ -15,6 +16,5 @@ namespace acul::detail
     f64 promote_impl(f64);
     long double promote_impl(long double);
 
-    template <typename... Args>
-    using promote_t [[gnu::nodebug]] = decltype((detail::promote_impl(Args()) + ...));
+    template <typename... Args> using promote_t ACUL_NODEBUG = decltype((detail::promote_impl(Args()) + ...));
 } // namespace acul::detail
