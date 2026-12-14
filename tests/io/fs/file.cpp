@@ -226,6 +226,18 @@ void test_file()
     ACUL_ASSERT(compress_ok.success());
     ACUL_ASSERT(!compressed.empty());
 
+    size_t decoded_size = 0;
+    auto header = decompressed_size(compressed.data(), compressed.size(), decoded_size);
+    ACUL_ASSERT(header.success() && decoded_size == buffer.size());
+    auto unprepared = decompress(compressed.data(), compressed.size(), decompressed, decoded_size);
+    ACUL_ASSERT(!unprepared.success() && decompressed.empty());
+    decompressed.resize(decoded_size + 1);
+    auto mismatch = decompress(compressed.data(), compressed.size(), decompressed, decoded_size + 1);
+    ACUL_ASSERT(!mismatch.success() && decompressed.empty());
+    decompressed.resize(decoded_size);
+    auto prepared = decompress(compressed.data(), compressed.size(), decompressed, decoded_size);
+    ACUL_ASSERT(prepared.success() && memcmp(buffer.data(), decompressed.data(), decoded_size) == 0);
+    decompressed.clear();
     auto decompress_ok = decompress(compressed.data(), compressed.size(), decompressed);
     ACUL_ASSERT(decompress_ok.success());
     ACUL_ASSERT(decompressed.size() == buffer.size());

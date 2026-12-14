@@ -234,13 +234,24 @@ namespace acul::fs
         size_t decompressed_size;
         ACUL_TRY(fs::decompressed_size(data, size, decompressed_size));
         decompressed.resize(decompressed_size);
+        return decompress(data, size, decompressed, decompressed_size);
+    }
 
+    op_result decompress(const char *data, size_t size, vector<char> &decompressed, size_t decompressed_size)
+    {
+        if (decompressed.size() != decompressed_size)
+            return make_op_error(ACUL_OP_INVALID_SIZE, ACUL_OP_CODE_SIZE_ERROR);
         size_t const actual_decompressed_size = ZSTD_decompress(decompressed.data(), decompressed_size, data, size);
 
         if (ZSTD_isError(actual_decompressed_size))
         {
             decompressed.clear();
             return make_op_error(ACUL_OP_DECOMPRESS_ERROR, ZSTD_getErrorCode(actual_decompressed_size));
+        }
+        if (actual_decompressed_size != decompressed_size)
+        {
+            decompressed.clear();
+            return make_op_error(ACUL_OP_INVALID_SIZE, ACUL_OP_CODE_SIZE_ERROR);
         }
 
         return make_op_success();

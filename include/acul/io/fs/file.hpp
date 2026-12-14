@@ -339,6 +339,8 @@ namespace acul::fs
      */
     ACUL_EXPORT op_result decompressed_size(const char *data, size_t size, size_t &result);
     ACUL_EXPORT op_result decompress(const char *data, size_t size, vector<char> &decompressed);
+    /// Decompress into a vector already resized to the exact decoded size.
+    ACUL_EXPORT op_result decompress(const char *data, size_t size, vector<char> &decompressed, size_t decompressed_size);
 #endif
 
 } // namespace acul::fs

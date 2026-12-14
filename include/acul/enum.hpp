@@ -94,6 +94,10 @@ namespace acul
             return *this;
         }
 
+        // Test for any matching bit. Bitwise operators always preserve the mask.
+        constexpr bool has(enum_type bits) const noexcept { return has(static_cast<mask_t>(bits)); }
+        constexpr bool has(mask_t bits) const noexcept { return (_mask & bits) != 0; }
+
         constexpr operator mask_t() const noexcept { return _mask; }
 
     private:
@@ -146,10 +150,10 @@ inline constexpr acul::flags<BitType> operator~(BitType bit) noexcept
 }
 
 template <typename BitType, typename = acul::is_flags<BitType>>
-inline constexpr bool operator&(acul::flags<BitType> const &flags, BitType bit) noexcept
+inline constexpr acul::flags<BitType> operator&(acul::flags<BitType> const &flags, BitType bit) noexcept
 {
     using mask_t = typename acul::flags<BitType>::mask_t;
-    return (static_cast<mask_t>(flags) & static_cast<mask_t>(bit)) != 0;
+    return acul::flags<BitType>(static_cast<mask_t>(flags) & static_cast<mask_t>(bit));
 }
 
 namespace acul
@@ -179,8 +183,7 @@ namespace acul
         using flags_type = detail::registered_flags_t<L>;
         using mask_t = typename flags_type::mask_t;
         const auto mask = static_cast<mask_t>(static_cast<mask_t>(lhs) & static_cast<mask_t>(rhs));
-        if constexpr (is_same_v<L, R>) return flags_type(mask);
-        else return mask != 0;
+        return flags_type(mask);
     }
 
     template <typename L, typename R>
