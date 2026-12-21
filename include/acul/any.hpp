@@ -1,6 +1,7 @@
 #pragma once
 
 #include <acul/type_traits.hpp>
+#include <string.h>
 #include "memory/alloc.hpp"
 
 #define ACUL_ANY_STACK 0x1
@@ -13,11 +14,7 @@ namespace acul
     public:
         any() noexcept : heap(nullptr), flags(0), size(0) {}
 
-        template <typename T>
-        any(const T &t) noexcept : heap(nullptr), flags(0), size(0)
-        {
-            set(t);
-        }
+        template <typename T> any(const T &t) noexcept : heap(nullptr), flags(0), size(0) { set(t); }
 
         any(const any &other) noexcept : heap(nullptr), flags(0), size(0) { copy_from(other); }
 
@@ -39,8 +36,7 @@ namespace acul
             return *this;
         }
 
-        template <typename T>
-        any &operator=(const T &t) noexcept
+        template <typename T> any &operator=(const T &t) noexcept
         {
             set(t);
             return *this;
@@ -50,8 +46,7 @@ namespace acul
 
         bool has_value() const noexcept { return flags != 0; }
 
-        template <typename T>
-        void set(const T &t) noexcept
+        template <typename T> void set(const T &t) noexcept
         {
             static_assert(acul::is_standard_layout_v<T> && acul::is_trivially_copyable_v<T>,
                           "Only POD types are allowed");
@@ -88,8 +83,7 @@ namespace acul
             }
         }
 
-        template <typename T>
-        T get() const noexcept
+        template <typename T> T get() const noexcept
         {
             static_assert(acul::is_standard_layout_v<T> && acul::is_trivially_copyable_v<T>,
                           "Only POD types are allowed");
