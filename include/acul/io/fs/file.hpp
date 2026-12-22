@@ -29,17 +29,59 @@ namespace acul
 
 namespace acul::fs
 {
+    class file_stream_base
+    {
+    public:
+        virtual ~file_stream_base() = default;
+        file_stream_base(const file_stream_base &) = delete;
+        file_stream_base &operator=(const file_stream_base &) = delete;
+
+        const char *data() const noexcept { return _data; }
+        size_t size() const noexcept { return _size; }
+
+    protected:
+        file_stream_base() noexcept = default;
+        const char *_data = nullptr;
+        size_t _size = 0u;
+    };
+
+    class memory_file : public file_stream_base
+    {
+    public:
+        using deleter = void (*)(void *, size_t) noexcept;
+
+        template <class T>
+        memory_file(vector<T> &&buffer, deleter destroy) noexcept : _destroy(destroy)
+        {
+            _size = buffer.size() * sizeof(T);
+            _data = reinterpret_cast<const char *>(buffer.release());
+        }
+
+        ~memory_file() override
+        {
+            if (_data) _destroy(data(), _size);
+        }
+
+        using file_stream_base::data;
+        char *data() noexcept { return const_cast<char *>(_data); }
+
+    private:
+        deleter _destroy;
+    };
+
     /** Read-only mapping. The source must not be modified or truncated while it is mapped. */
-    class mapped_file
+    class mapped_file : public file_stream_base
     {
     public:
         mapped_file() noexcept = default;
-        ~mapped_file() noexcept { close(); }
+        ~mapped_file() noexcept override { close(); }
         mapped_file(const mapped_file &) = delete;
         mapped_file &operator=(const mapped_file &) = delete;
 
-        mapped_file(mapped_file &&other) noexcept : _data(other._data), _size(other._size)
+        mapped_file(mapped_file &&other) noexcept
         {
+            _data = other._data;
+            _size = other._size;
             other._data = nullptr;
             other._size = 0u;
         }
@@ -58,12 +100,6 @@ namespace acul::fs
 
         ACUL_EXPORT op_result open(const string &filename);
         ACUL_EXPORT void close() noexcept;
-        const char *data() const noexcept { return _data; }
-        size_t size() const noexcept { return _size; }
-
-    private:
-        const char *_data = nullptr;
-        size_t _size = 0u;
     };
 
     /**
